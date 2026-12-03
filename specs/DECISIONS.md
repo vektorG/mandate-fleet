@@ -237,3 +237,115 @@ Sepolia WETH   0x0001000003aa36a714fff9976782d46cc05630d1f6ebab18b2324d6b14
   consenting account's key, not the name owner's.
 - `src/ens/addresses.ts` pins every address above and `ONE_YEAR_SECONDS = 31536000n`.
 - All new tests are offline; network access stays in scripts only.
+
+## 2026-12-03 — TASK #1 PATCH #1b STAGE A pre-flight (read-only, zero transactions)
+
+Nothing in this stage broadcast a transaction. All results are from ABI JSON, pinned
+source, `eth_call`, `eth_getCode`, and `eth_getBalance` on Sepolia.
+
+### A1 — exact parameter names (from pinned ABI JSON)
+
+Source: `contracts/deployments/sepolia/{ETHRegistrar,VerifiableFactory}.json` at commit
+`07e55a056f5b6a9c90119f501bdd05714e67dddd` (retrieved 2026-12-03).
+
+```
+makeCommitment(label, owner, secret, subregistry, resolver, duration, referrer)
+  [0] label       string
+  [1] owner       address
+  [2] secret      bytes32
+  [3] subregistry address (IRegistry)
+  [4] resolver    address
+  [5] duration    uint64  (seconds)
+  [6] referrer    bytes32
+
+register(label, owner, secret, subregistry, resolver, duration, paymentToken, referrer)
+  [0] label        string
+  [1] owner        address
+  [2] secret       bytes32
+  [3] subregistry  address (IRegistry)
+  [4] resolver     address
+  [5] duration     uint64  (seconds)
+  [6] paymentToken address (IERC20)   <-- ERC-20 payment token
+  [7] referrer     bytes32
+
+getRegisterPrice(label, duration, paymentToken)
+  [0] label        string
+  [1] duration     uint64
+  [2] paymentToken address (IERC20)
+
+deployProxy(implementation, salt, data)
+  [0] implementation address
+  [1] salt           uint256   <-- CREATE2 user salt, NOT msg.value
+  [2] data           bytes     <-- initializer calldata
+```
+
+- **`register` takes the LABEL, not the full name.** For `mfleet-alpha.eth` the
+  argument is `"mfleet-alpha"`; the contract appends `.eth` implicitly. The same is true
+  of `makeCommitment` and `getRegisterPrice`.
+- **`paymentToken` is input index 6 of `register`** and input index 2 of
+  `getRegisterPrice`.
+- **`deployProxy`'s `uint256` is `salt`.** The factory computes
+  `keccak256(abi.encode(msg.sender, salt))` as the outer CREATE2 salt, so the same user
+  salt from different callers cannot collide. It is not a payable value.
+
+### A2 — factory fee / token / approval
+
+Source: `ensdomains/verifiable-factory` at commit
+`c1090aec465ab30d494c96bd7d2a147b4f0b0173` (the submodule pin inside contracts-v2),
+`src/VerifiableFactory.sol`, retrieved 2026-12-03.
+
+- **No fee.** `deployProxy` is `nonpayable`, contains no `msg.value`, no fee constant, no
+  price-oracle call, and no ERC-20 transfer. Its ABI exposes only `deployProxy`,
+  `predictProxyAddress`, `proxyLogic`, and `verifyContract`.
+- **No token and no `approve`.** The factory does not quote `StandardRentPriceOracle`
+  (`0x8196…263a`); that oracle belongs to `ETHRegistrar`, not the factory.
+- Read-only Sepolia reads: `proxyLogic() = 0xC41576B4B809B99CF0fF2e5B41b4F147cd9b6BDd`;
+  `predictProxyAddress(OWNER, 0) = 0xC2BC597F11770e3b6ceD4680bebeF56bB413BFEc`.
+- **Stage B/C implication:** only `MockUSDC.approve(ETHRegistrar, amount)` is needed.
+  No second approval for the factory.
+
+### A3 — `getRegisterPrice` quote reproduced
+
+Exact call used (read-only):
+
+```
+getRegisterPrice(
+  label        = "mfleet-alpha",
+  duration     = 31536000,
+  paymentToken = 0x240b0316df57887dbbe58b586508b19e633a14aa (MockUSDC)
+)
+=> base    = 8000021
+   premium = 0
+   total   = 8000021   (6-decimal USDC base units)
+```
+
+This matches the earlier quote. `mfleet-beta` produced the same base/premium in the
+STEP 0 read.
+
+### A4 — setter calldata + `decodeSetter` assertion
+
+Built with the documented empty DNS name (`0x00`):
+
+```
+setText(name = 0x00, key = "agent-endpoint[web]", value = "")
+decodeSetter(setTextCalldata) on PermissionedResolverImpl 0x115e…2b2c
+=> arg        = 0x6167656e742d656e64706f696e745b7765625d  ("agent-endpoint[web]")
+   resource   = 6654793338975874073312747529972591099847889057846901160559539720112987304856
+   roleBitmap = 16  (ROLE_SET_TEXT = 1<<4)
+```
+
+The resource equals `keccak256(bytes("agent-endpoint[web]"))` exactly. All three
+assertions passed: `arg == "agent-endpoint[web]"`, resource matches the keccak, and
+`roleBitmap == 1<<4`. `grantSetterRoles` can therefore be given this setter calldata
+directly.
+
+### A5 — agent funding (read-only balances)
+
+| Role | Address | Balance |
+| --- | --- | --- |
+| OWNER | `0xeB33465E53b824770Ccb428750edfB405776636B` | 0.3293861998784676 ETH |
+| AGENT_A | `0x55e6b3638fF4191dC5824120103Ebe90aA2388f6` | 0.05 ETH |
+| AGENT_B | `0x27F1E5619AA4b7AA6106Be1eA7d131cB918fA32f` | 0.02 ETH |
+
+AGENT_B exists, is an EOA (no bytecode), and holds exactly `0.02 ETH`, which satisfies
+`>= 0.02 ETH`. **A5 passes.** Stage A is clear to proceed to Stage B after review.
