@@ -534,39 +534,49 @@ export async function roleCheck(
   rootBitmap: bigint;
   factoryBitmap: bigint;
 }> {
-  const [address, text, data, rootBitmap, factoryBitmap] = await Promise.all([
-    publicClient.readContract({
-      address: resolver,
-      abi: resolverAbi,
-      functionName: "hasRootRoles",
-      args: [ROLE_SET_ADDRESS, account],
-    }),
-    publicClient.readContract({
-      address: resolver,
-      abi: resolverAbi,
-      functionName: "hasRootRoles",
-      args: [ROLE_SET_TEXT, account],
-    }),
-    publicClient.readContract({
-      address: resolver,
-      abi: resolverAbi,
-      functionName: "hasRootRoles",
-      args: [ROLE_SET_DATA, account],
-    }),
-    publicClient.readContract({
-      address: resolver,
-      abi: resolverAbi,
-      functionName: "roles",
-      args: [0n, account],
-    }),
-    publicClient.readContract({
-      address: resolver,
-      abi: resolverAbi,
-      functionName: "roles",
-      args: [0n, VERIFIABLE_FACTORY],
-    }),
-  ]);
-  return { address, text, data, rootBitmap, factoryBitmap };
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      const [address, text, data, rootBitmap, factoryBitmap] =
+        await Promise.all([
+          publicClient.readContract({
+            address: resolver,
+            abi: resolverAbi,
+            functionName: "hasRootRoles",
+            args: [ROLE_SET_ADDRESS, account],
+          }),
+          publicClient.readContract({
+            address: resolver,
+            abi: resolverAbi,
+            functionName: "hasRootRoles",
+            args: [ROLE_SET_TEXT, account],
+          }),
+          publicClient.readContract({
+            address: resolver,
+            abi: resolverAbi,
+            functionName: "hasRootRoles",
+            args: [ROLE_SET_DATA, account],
+          }),
+          publicClient.readContract({
+            address: resolver,
+            abi: resolverAbi,
+            functionName: "roles",
+            args: [0n, account],
+          }),
+          publicClient.readContract({
+            address: resolver,
+            abi: resolverAbi,
+            functionName: "roles",
+            args: [0n, VERIFIABLE_FACTORY],
+          }),
+        ]);
+      return { address, text, data, rootBitmap, factoryBitmap };
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+  throw lastError;
 }
 
 export async function signForName(params: {

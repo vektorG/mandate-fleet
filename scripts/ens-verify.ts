@@ -206,6 +206,16 @@ async function main(): Promise<void> {
     state.phaseA?.writeTx.status === "success",
     "Phase A shared-resolver write succeeded",
   );
+  const phaseAValue = await resolverRead(
+    shared,
+    "mfleet-beta.eth",
+    "text",
+    "agent-endpoint[web]",
+  );
+  assert(
+    phaseAValue === state.phaseA?.value,
+    "Phase A value is still readable on the shared resolver",
+  );
   assert(
     state.phaseB?.revertTx.status === "reverted",
     "Phase B per-name write reverted on-chain",

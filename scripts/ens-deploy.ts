@@ -1,9 +1,11 @@
 import {
   decodeErrorResult,
+  decodeEventLog,
   encodeFunctionData,
   getAddress,
   keccak256,
   stringToHex,
+  type Abi,
   type Address,
   type Hex,
 } from "viem";
@@ -156,77 +158,167 @@ async function verifyRecordSet(
   name: string,
   records: Records,
 ): Promise<void> {
-  const addr = await resolverRead(resolver, name, "addr", "");
-  if (getAddress(`0x${addr.slice(-40)}`) !== getAddress(records.addressValue)) {
-    throw new Error(`${name}: address read-back mismatch`);
-  }
-  for (const text of records.texts) {
-    const value = await resolverRead(resolver, name, "text", text.key);
-    if (value !== text.value) {
-      throw new Error(`${name}: text ${text.key} read-back mismatch`);
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      const addr = await resolverRead(resolver, name, "addr", "");
+      if (getAddress(`0x${addr.slice(-40)}`) !== getAddress(records.addressValue)) {
+        throw new Error(`${name}: address read-back mismatch`);
+      }
+      for (const text of records.texts) {
+        const value = await resolverRead(resolver, name, "text", text.key);
+        if (value !== text.value) {
+          throw new Error(`${name}: text ${text.key} read-back mismatch`);
+        }
+      }
+      for (const data of records.datas) {
+        const value = await resolverRead(resolver, name, "data", data.key);
+        if (value.toLowerCase() !== data.value.toLowerCase()) {
+          throw new Error(`${name}: data ${data.key} read-back mismatch`);
+        }
+      }
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   }
-  for (const data of records.datas) {
-    const value = await resolverRead(resolver, name, "data", data.key);
-    if (value.toLowerCase() !== data.value.toLowerCase()) {
-      throw new Error(`${name}: data ${data.key} read-back mismatch`);
-    }
-  }
+  throw lastError;
 }
 
 async function stageAgentRegistry(): Promise<void> {
   const state = loadState();
-  if (state.agentRegistry) {
-    throw new Error(`AgentRegistry already deployed at ${state.agentRegistry}`);
+  let registry = state.agentRegistry;
+  if (!registry) {
+    const { abi, bytecode } = compileAgentRegistry();
+    saveJson(ARTIFACT_PATH, { abi, bytecode });
+    const { deployContract } = await import("./ens-common.js");
+    const result = await deployContract({
+      account: ownerAccount,
+      abi,
+      bytecode,
+    });
+    registry = result.address;
+    state.agentRegistry = registry;
+    state.transactions["deploy:AgentRegistry"] = txRecord(result.receipt);
+    saveState(state);
+    console.log("AgentRegistry deployed", registry);
+  } else {
+    console.log("resuming AgentRegistry", registry);
   }
-  const { abi, bytecode } = compileAgentRegistry();
-  saveJson(ARTIFACT_PATH, { abi, bytecode });
-  const { deployContract } = await import("./ens-common.js");
-  const result = await deployContract({
-    account: ownerAccount,
-    abi,
-    bytecode,
-  });
-  const registry = result.address;
-  state.agentRegistry = registry;
-  state.transactions["deploy:AgentRegistry"] = txRecord(result.receipt);
-  console.log("AgentRegistry deployed", registry);
 
-  const ids: { alpha: string; beta: string } = { alpha: "", beta: "" };
+  const artifact = loadJson<{ abi: Abi }>(ARTIFACT_PATH, { abi: [] });
+  const latest = await publicClient.getBlockNumber();
+  const fromBlock = latest > 500n ? latest - 500n : 0n;
+  const logs = await publicClient.getLogs({
+    address: registry,
+    fromBlock,
+    toBlock: latest,
+  });
+  const known = new Map<
+    string,
+    { id: string; tx: TxRecord }
+  >();
+  for (const log of logs) {
+    try {
+      const decoded = decodeEventLog({
+        abi: agentRegistryAbi,
+        data: log.data,
+        topics: log.topics,
+      });
+      if (decoded.eventName !== "AgentRegistered") continue;
+      const args = decoded.args as {
+        agentId: bigint;
+        agent: Address;
+      };
+      // Receipt is authoritative; fetch it for the block number.
+      const receipt = await publicClient.getTransactionReceipt({
+        hash: log.transactionHash,
+      });
+      known.set(args.agent.toLowerCase(), {
+        id: args.agentId.toString(),
+        tx: txRecord(receipt),
+      });
+    } catch {
+      // Ignore unrelated logs.
+    }
+  }
+
+  const ids: { alpha: string; beta: string } = {
+    alpha: state.agentIds?.alpha ?? "",
+    beta: state.agentIds?.beta ?? "",
+  };
   for (const [key, agent] of [
     ["alpha", agentAAccount],
     ["beta", agentBAccount],
   ] as const) {
-    const before = await publicClient.readContract({
-      address: registry,
-      abi: agentRegistryAbi,
-      functionName: "nextAgentId",
-    });
+    const existing = known.get(agent.address.toLowerCase());
+    if (existing) {
+      ids[key] = existing.id;
+      state.transactions[`registerAgent:${key}`] = existing.tx;
+      saveState(state);
+      console.log(`AgentRegistry ${key} already registered`, {
+        agentId: existing.id,
+        agent: agent.address,
+        tx: existing.tx.hash,
+      });
+      continue;
+    }
     const sent = await sendTx({
       account: ownerAccount,
       address: registry,
-      abi: agentRegistryAbi,
+      abi: artifact.abi,
       functionName: "registerAgent",
       args: [agent.address, AGENT_CARD_URL],
     });
+    let agentId: bigint | undefined;
+    for (const log of sent.receipt.logs) {
+      try {
+        const decoded = decodeEventLog({
+          abi: agentRegistryAbi,
+          data: log.data,
+          topics: log.topics,
+        });
+        if (decoded.eventName === "AgentRegistered") {
+          agentId = (decoded.args as { agentId: bigint }).agentId;
+        }
+      } catch {
+        // Ignore unrelated logs.
+      }
+    }
+    if (agentId === undefined) throw new Error(`${key}: missing AgentRegistered`);
+    ids[key] = agentId.toString();
+    state.transactions[`registerAgent:${key}`] = txRecord(sent.receipt);
+    saveState(state);
+    console.log(`AgentRegistry ${key}`, {
+      agentId: ids[key],
+      agent: agent.address,
+      tx: sent.hash,
+    });
+  }
+
+  for (const [key, agent, id] of [
+    ["alpha", agentAAccount, ids.alpha],
+    ["beta", agentBAccount, ids.beta],
+  ] as const) {
     const [owner, card, agentOf] = await Promise.all([
       publicClient.readContract({
         address: registry,
         abi: agentRegistryAbi,
         functionName: "ownerOf",
-        args: [before],
+        args: [BigInt(id)],
       }),
       publicClient.readContract({
         address: registry,
         abi: agentRegistryAbi,
         functionName: "agentCard",
-        args: [before],
+        args: [BigInt(id)],
       }),
       publicClient.readContract({
         address: registry,
         abi: agentRegistryAbi,
         functionName: "agentOf",
-        args: [before],
+        args: [BigInt(id)],
       }),
     ]);
     if (getAddress(owner) !== getAddress(ownerAccount.address)) {
@@ -236,9 +328,6 @@ async function stageAgentRegistry(): Promise<void> {
     if (getAddress(agentOf) !== getAddress(agent.address)) {
       throw new Error(`${key}: agent address mismatch`);
     }
-    ids[key] = before.toString();
-    state.transactions[`registerAgent:${key}`] = txRecord(sent.receipt);
-    console.log(`AgentRegistry ${key}`, { agentId: ids[key], agent: agent.address });
   }
   state.agentIds = ids;
   saveState(state);
@@ -348,6 +437,7 @@ async function stageCommit(): Promise<void> {
       timestamp: timestamp.toString(),
       tx: txRecord(sent.receipt),
     };
+    state.transactions[`commit:${item.label}`] = txRecord(sent.receipt);
     console.log("committed", item.label, item.commitment, sent.hash);
   }
   saveState(state);
@@ -483,6 +573,8 @@ async function writeAllRecords(
   resolver: Address,
   name: string,
   records: Records,
+  state: EnsState,
+  stateKey: string,
 ): Promise<TxRecord> {
   const calls = await buildRecordCalls(name, records);
   const sent = await sendTx({
@@ -492,8 +584,11 @@ async function writeAllRecords(
     functionName: "multicall",
     args: [calls],
   });
+  const tx = txRecord(sent.receipt);
+  state.transactions[stateKey] = tx;
+  saveState(state);
   await verifyRecordSet(resolver, name, records);
-  return txRecord(sent.receipt);
+  return tx;
 }
 
 function keyOfWeb(): string {
@@ -505,15 +600,19 @@ async function stagePhaseA(): Promise<void> {
   const shared = requireState(state.sharedResolver, "sharedResolver");
   const alphaRecords = await recordsFor(NAMES.alpha, "alpha");
   const betaRecords = await recordsFor(NAMES.beta, "beta");
-  state.transactions["phaseA:records:alpha"] = await writeAllRecords(
+  await writeAllRecords(
     shared,
     NAMES.alpha,
     alphaRecords,
+    state,
+    "phaseA:records:alpha",
   );
-  state.transactions["phaseA:records:beta"] = await writeAllRecords(
+  await writeAllRecords(
     shared,
     NAMES.beta,
     betaRecords,
+    state,
+    "phaseA:records:beta",
   );
 
   const setter = await makeSetterCalldata(keyOfWeb(), "");
@@ -585,14 +684,37 @@ async function stagePhaseA(): Promise<void> {
 
 async function stagePhaseB(): Promise<void> {
   const state = loadState();
-  if (state.resolverA || state.resolverB) {
-    throw new Error("per-name resolvers already deployed");
+  let aAddress = state.resolverA;
+  let bAddress = state.resolverB;
+  let aTx = state.transactions["deploy:resolverA"];
+  let bTx = state.transactions["deploy:resolverB"];
+  if (!aAddress) {
+    const a = await deployResolver(state, "resolverA");
+    aAddress = a.address;
+    aTx = a.tx;
+    state.resolverA = aAddress;
+    saveState(state);
+  } else {
+    const roles = await roleCheck(aAddress, ownerAccount.address);
+    if (!roles.address || !roles.text || !roles.data || roles.factoryBitmap !== 0n) {
+      throw new Error("resolverA G4 role check failed on resume");
+    }
   }
-  const a = await deployResolver(state, "resolverA");
-  const b = await deployResolver(state, "resolverB");
-  state.resolverA = a.address;
-  state.resolverB = b.address;
-  saveState(state);
+  if (!bAddress) {
+    const b = await deployResolver(state, "resolverB");
+    bAddress = b.address;
+    bTx = b.tx;
+    state.resolverB = bAddress;
+    saveState(state);
+  } else {
+    const roles = await roleCheck(bAddress, ownerAccount.address);
+    if (!roles.address || !roles.text || !roles.data || roles.factoryBitmap !== 0n) {
+      throw new Error("resolverB G4 role check failed on resume");
+    }
+  }
+  if (!aTx || !bTx) throw new Error("missing resolver deployment tx records");
+  const a = { address: aAddress, tx: aTx };
+  const b = { address: bAddress, tx: bTx };
 
   // D0: simulate repointing before any broadcast.
   await publicClient.simulateContract({
@@ -642,15 +764,19 @@ async function stagePhaseB(): Promise<void> {
 
   const alphaRecords = await recordsFor(NAMES.alpha, "alpha");
   const betaRecords = await recordsFor(NAMES.beta, "beta");
-  state.transactions["phaseB:records:alpha"] = await writeAllRecords(
+  await writeAllRecords(
     a.address,
     NAMES.alpha,
     alphaRecords,
+    state,
+    "phaseB:records:alpha",
   );
-  state.transactions["phaseB:records:beta"] = await writeAllRecords(
+  await writeAllRecords(
     b.address,
     NAMES.beta,
     betaRecords,
+    state,
+    "phaseB:records:beta",
   );
 
   const setter = await makeSetterCalldata(keyOfWeb(), "");
@@ -758,6 +884,52 @@ async function stageEvidence(): Promise<void> {
   const agentRegistry = requireState(state.agentRegistry, "agentRegistry");
   const alphaId = requireState(state.agentIds?.alpha, "agentIds.alpha");
   const betaId = requireState(state.agentIds?.beta, "agentIds.beta");
+  const recordReadback: Record<
+    string,
+    {
+      resolver: Address;
+      address: string;
+      text: Record<string, string>;
+      data: Record<string, string>;
+    }
+  > = {};
+  for (const item of commitments) {
+    const name = `${item.label}.eth`;
+    const resolver =
+      item.label === "mfleet-alpha"
+        ? requireState(state.resolverA, "resolverA")
+        : requireState(state.resolverB, "resolverB");
+    const agent =
+      item.label === "mfleet-alpha" ? agentAAccount : agentBAccount;
+    const agentId =
+      item.label === "mfleet-alpha"
+        ? requireState(state.agentIds?.alpha, "agentIds.alpha")
+        : requireState(state.agentIds?.beta, "agentIds.beta");
+    const registrationKey = `agent-registration[${(
+      await import("../src/ens/erc7930.js")
+    ).encodeInteroperableAddress({
+      chainId: BigInt(ENS_CHAIN_ID),
+      address: agentRegistry,
+    })}][${agentId}]`;
+    const text: Record<string, string> = {};
+    for (const key of ["agent-context", "agent-endpoint[web]", registrationKey]) {
+      text[key] = await resolverRead(resolver, name, "text", key);
+    }
+    const data: Record<string, string> = {};
+    for (const key of [
+      "accounts[11155111]",
+      `accounts[11155111][${agent.address.toLowerCase()}]`,
+      "payment-preference",
+    ]) {
+      data[key] = await resolverRead(resolver, name, "data", key);
+    }
+    recordReadback[name] = {
+      resolver,
+      address: await resolverRead(resolver, name, "addr", ""),
+      text,
+      data,
+    };
+  }
   const evidence = {
     generatedAt: new Date().toISOString(),
     chainId: ENS_CHAIN_ID,
@@ -800,6 +972,8 @@ async function stageEvidence(): Promise<void> {
           value: state.phaseA.value,
         }
       : null,
+    commits: state.commits ?? {},
+    records: recordReadback,
     phaseB: state.phaseB
       ? {
           description:
