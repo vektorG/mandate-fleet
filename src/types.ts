@@ -38,6 +38,10 @@ export const REASON_CODES = [
   "SLIPPAGE_FIELD_MISSING",
   "QUOTE_DIVERGENCE",
   "DECODE_FAILED",
+  "UNALLOWED_COMMAND",
+  "UNALLOWED_FEE_TIER",
+  "UNALLOWED_CHAIN",
+  "UNALLOWED_VALUE",
 ] as const;
 
 export const ReasonCodeSchema = z.enum(REASON_CODES);

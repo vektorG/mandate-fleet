@@ -78,6 +78,7 @@ export interface CalldataFixtureOptions {
   recipient?: Address;
   tokenIn?: Address;
   tokenOut?: Address;
+  fee?: number;
   amountIn?: bigint;
   amountOutMin?: bigint;
   deadline?: bigint;
@@ -101,7 +102,7 @@ export function buildV3SwapCalldata(
   const amountIn = options.amountIn ?? MAX_AMOUNT_IN;
   const amountOutMin = options.amountOutMin ?? MIN_AMOUNT_OUT;
   const deadline = options.deadline ?? DEADLINE;
-  const path = pathFor(tokenIn, tokenOut);
+  const path = pathFor(tokenIn, tokenOut, options.fee ?? 3000);
   const floors = options.floors ?? [floorFor(amountIn, amountOutMin)];
 
   if (options.omitFloors === true) {

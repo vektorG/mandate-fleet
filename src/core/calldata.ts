@@ -11,7 +11,10 @@ import type {
   UniversalRouterCommand,
 } from "@uniswap/universal-router-sdk";
 // Side-effect import: loads the R1 version guard before any SDK decode.
-import "../config.js";
+import {
+  UNIVERSAL_ROUTER_2_1_2,
+  V3_FEE_WETH_USDC,
+} from "../config.js";
 import type {
   Mandate,
   ReasonCode,
@@ -57,11 +60,49 @@ export interface DecodedSwap {
   minHopPriceX36: bigint[] | undefined;
 }
 
+/**
+ * Non-swap commands that are allowed only when their effective recipient is
+ * the mandate recipient (R4). The recipient may still be a sentinel here; it is
+ * resolved in `checkCalldataAgainstMandate` where the sender and router are
+ * known.
+ */
+export interface DecodedTransferCommand {
+  command: string;
+  type: number;
+  recipient: Address;
+  amount?: bigint;
+}
+
 export interface DecodedCalldata {
   swaps: DecodedSwap[];
   deadline: bigint;
   commandTypes: number[];
+  /** Every V3 hop fee tier, in path order (R6). */
+  feeTiers: number[];
+  /** SWEEP / TRANSFER / UNWRAP_WETH commands retained for R4 recipient checks. */
+  transferCommands: DecodedTransferCommand[];
 }
+
+/** Universal Router 2.1.2 action sentinels. */
+export const MSG_SENDER = "0x0000000000000000000000000000000000000001" as const;
+export const ADDRESS_THIS = "0x0000000000000000000000000000000000000002" as const;
+/** 2^255: "use the router's whole balance" amount sentinel. */
+export const CONTRACT_BALANCE = 1n << 255n;
+
+/**
+ * R4 command allowlist. V3 exact-in is the only swap command permitted; the
+ * three settlement commands are permitted only when their effective recipient
+ * is the mandate recipient.
+ */
+export const ALLOWED_COMMANDS = [
+  "V3_SWAP_EXACT_IN",
+  "SWEEP",
+  "TRANSFER",
+  "UNWRAP_WETH",
+] as const;
+
+const ALLOWED_COMMAND_SET = new Set<string>(ALLOWED_COMMANDS);
+const TRANSFER_COMMANDS = new Set(["SWEEP", "TRANSFER", "UNWRAP_WETH"]);
 
 export type DecodeResult =
   | { ok: true; data: DecodedCalldata }
@@ -240,20 +281,72 @@ export function decodeCalldata(calldata: Hex): DecodeResult {
     };
   }
 
+  // R4 runs before field extraction: an unknown or disallowed command must be
+  // rejected even if a later V3 payload is malformed or missing floors.
   const swaps: DecodedSwap[] = [];
+  const feeTiers: number[] = [];
+  const transferCommands: DecodedTransferCommand[] = [];
   try {
     for (const command of call.commands) {
-      if (command.commandType !== sdk.CommandType.V3_SWAP_EXACT_IN) continue;
-      const swap = extractSwap(command);
-      if (swap.minHopPriceX36 === undefined || swap.minHopPriceX36.length === 0) {
+      const type = Number(command.commandType) & 0x7f;
+      if (!ALLOWED_COMMAND_SET.has(command.commandName)) {
         return {
           ok: false,
-          code: "SLIPPAGE_FIELD_MISSING",
-          details:
-            "decoded V3_SWAP_EXACT_IN has no minHopPriceX36 per-hop floors",
+          code: "UNALLOWED_COMMAND",
+          details: `command ${command.commandName} (type 0x${type.toString(16)}) is not allowlisted`,
         };
       }
-      swaps.push(swap);
+
+      if (type === sdk.CommandType.V3_SWAP_EXACT_IN) {
+        const swap = extractSwap(command);
+        if (
+          swap.minHopPriceX36 === undefined ||
+          swap.minHopPriceX36.length === 0
+        ) {
+          return {
+            ok: false,
+            code: "SLIPPAGE_FIELD_MISSING",
+            details:
+              "decoded V3_SWAP_EXACT_IN has no minHopPriceX36 per-hop floors",
+          };
+        }
+        swaps.push(swap);
+        for (const hop of swap.path) feeTiers.push(hop.fee);
+        continue;
+      }
+
+      if (!TRANSFER_COMMANDS.has(command.commandName)) continue;
+
+      const params = paramMap(command);
+      const recipient = params.get("recipient");
+      if (typeof recipient !== "string") {
+        return {
+          ok: false,
+          code: "DECODE_FAILED",
+          details: `${command.commandName} missing recipient`,
+        };
+      }
+      const rawAmount =
+        command.commandName === "TRANSFER"
+          ? params.get("value")
+          : params.get("amountMin");
+      const amount =
+        rawAmount === undefined
+          ? undefined
+          : toBigInt(rawAmount, `${command.commandName}.amount`);
+      if (amount === CONTRACT_BALANCE) {
+        return {
+          ok: false,
+          code: "UNALLOWED_COMMAND",
+          details: `${command.commandName} uses the CONTRACT_BALANCE amount sentinel`,
+        };
+      }
+      transferCommands.push({
+        command: command.commandName,
+        type,
+        recipient: recipient as Address,
+        ...(amount !== undefined ? { amount } : {}),
+      });
     }
   } catch (error) {
     return {
@@ -273,7 +366,13 @@ export function decodeCalldata(calldata: Hex): DecodeResult {
 
   return {
     ok: true,
-    data: { swaps, deadline: outer.deadline, commandTypes },
+    data: {
+      swaps,
+      deadline: outer.deadline,
+      commandTypes,
+      feeTiers,
+      transferCommands,
+    },
   };
 }
 
@@ -286,22 +385,54 @@ function sameAddress(a: string, b: string): boolean {
 }
 
 /**
- * R4: verify every decoded V3_SWAP_EXACT_IN field against the mandate.
+ * R4 sentinel resolution. `MSG_SENDER` is the transaction sender (the agent);
+ * `ADDRESS_THIS` is the Universal Router. Anything else is a literal address.
+ */
+export function resolveRecipient(
+  raw: Address,
+  router: Address,
+  msgSender: Address,
+): Address {
+  const lower = raw.toLowerCase();
+  if (lower === MSG_SENDER) return msgSender;
+  if (lower === ADDRESS_THIS) return router;
+  return raw;
+}
+
+/**
+ * R4/R6/R7/R8: verify every decoded command and field against the mandate.
  * The target router is carried by the intent (calldata itself is router-bound
  * by the transaction's `to` field, which is injected here).
+ *
+ * `msgSender` is the transaction sender used for `MSG_SENDER` resolution. It
+ * defaults to the mandate agent, which is the only account allowed to act.
  */
 export function checkCalldataAgainstMandate(
   data: DecodedCalldata,
   mandate: Mandate,
   intent: SwapIntent,
   now: bigint,
+  msgSender: Address = mandate.agent,
+  allowedFeeTiers: readonly number[] = [V3_FEE_WETH_USDC],
 ): CalldataCheckResult {
+  const router = intent.router;
+  const resolvedRecipient = (raw: Address): Address =>
+    resolveRecipient(raw, router, msgSender);
+
   for (const [index, swap] of data.swaps.entries()) {
-    if (!sameAddress(swap.recipient, mandate.recipient)) {
+    if (!sameAddress(resolvedRecipient(swap.recipient), mandate.recipient)) {
       return {
         ok: false,
         code: "UNALLOWED_RECIPIENT",
-        details: `swap[${index}] recipient ${swap.recipient} != mandate recipient ${mandate.recipient}`,
+        details: `swap[${index}] effective recipient ${resolvedRecipient(swap.recipient)} != mandate recipient ${mandate.recipient}`,
+      };
+    }
+
+    if (swap.amountIn === CONTRACT_BALANCE) {
+      return {
+        ok: false,
+        code: "UNALLOWED_COMMAND",
+        details: `swap[${index}] amountIn uses the CONTRACT_BALANCE sentinel`,
       };
     }
 
@@ -310,6 +441,14 @@ export function checkCalldataAgainstMandate(
         ok: false,
         code: "EXCEEDS_MAX_IN",
         details: `swap[${index}] amountIn ${swap.amountIn} > mandate maxAmountIn ${mandate.maxAmountIn}`,
+      };
+    }
+
+    if (swap.amountOutMin === CONTRACT_BALANCE) {
+      return {
+        ok: false,
+        code: "UNALLOWED_COMMAND",
+        details: `swap[${index}] amountOutMin uses the CONTRACT_BALANCE sentinel`,
       };
     }
 
@@ -333,11 +472,43 @@ export function checkCalldataAgainstMandate(
     }
   }
 
+  // R4: settlement commands may only pay the mandate recipient.
+  for (const [index, command] of data.transferCommands.entries()) {
+    const recipient = resolvedRecipient(command.recipient);
+    if (!sameAddress(recipient, mandate.recipient)) {
+      return {
+        ok: false,
+        code: "UNALLOWED_RECIPIENT",
+        details: `command[${index}] ${command.command} effective recipient ${recipient} != mandate recipient ${mandate.recipient}`,
+      };
+    }
+  }
+
+  // R6: every V3 hop must use an allowlisted fee tier.
+  for (const fee of data.feeTiers) {
+    if (!allowedFeeTiers.includes(fee)) {
+      return {
+        ok: false,
+        code: "UNALLOWED_FEE_TIER",
+        details: `V3 hop fee ${fee} not in allowlist [${allowedFeeTiers.join(", ")}]`,
+      };
+    }
+  }
+
   if (!sameAddress(intent.router, mandate.allowedRouter)) {
     return {
       ok: false,
       code: "UNALLOWED_ROUTER",
       details: `target router ${intent.router} != mandate allowedRouter ${mandate.allowedRouter}`,
+    };
+  }
+
+  // R5: the router itself is pinned to the configured 2.1.2 deployment.
+  if (!sameAddress(intent.router, UNIVERSAL_ROUTER_2_1_2)) {
+    return {
+      ok: false,
+      code: "UNALLOWED_ROUTER",
+      details: `target router ${intent.router} != UR 2.1.2 ${UNIVERSAL_ROUTER_2_1_2}`,
     };
   }
 
