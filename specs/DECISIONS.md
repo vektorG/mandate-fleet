@@ -378,3 +378,127 @@ non-zero resolver reverts, the fallback is `resolver = 0x0` followed by an ETHRe
 `setResolver` repoint after registration. The commitment stores the resolver address,
 so the fallback path would require a fresh commitment/commit (the existing commitment
 is bound to the original resolver and cannot be reused).
+
+## 2026-12-03 — TASK #1 Stage B/C/D execution results
+
+All on-chain steps below were broadcast to Sepolia (chain id 11155111) in the
+order B0 → B1 → C1 → B2/B3 → C4–C6 → D0–D6. Every transaction hash and explorer
+link is in `data/ens-evidence.json` and `deployments/11155111.json`.
+
+### G1 — confirmed values
+
+- `subregistry = 0x0000000000000000000000000000000000000000`
+- `referrer = 0x0000000000000000000000000000000000000000000000000000000000000000`
+
+Source (retrieved 2026-12-03): ENS `contracts-v2` test-name registrar script,
+<https://github.com/ensdomains/contracts-v2/blob/07e55a056f5b6a9c90119f501bdd05714e67dddd/contracts/script/testNames/registrar.ts>.
+Both values were passed unchanged to `makeCommitment` and `register`.
+
+### G2 — resolver supplied before commit
+
+The Phase A shared resolver was deployed first and passed into both
+`makeCommitment` and `register`. The `register` `eth_call` simulations passed with
+this non-zero resolver, so the `resolver = 0x0` fallback was **not** used. After
+registration the names were repointed to their final per-name resolvers for
+Phase B (the shipped configuration).
+
+### Stage B0 — AgentRegistry
+
+- Compiled with `solc` 0.8.26, `evmVersion: "paris"`, optimizer 200 runs.
+- `AgentRegistry` deployed at
+  `0x447610b911ab245ff55b91b79c84a4c9dc5dab82`
+  (`0xb106c842111898b01746d0ad8ff12a537ceac59b2648b7e8fe731ca1f69818c4`).
+- AGENT_A registered as `agentId = 1`
+  (`0xff1a87dd8737f39dcf27cff0b725feccb48b8021fef57b4bffd629f4f96202a6`).
+- AGENT_B registered as `agentId = 2`
+  (`0x7576a2cc3c8f182923dacfa28b8a9a4c15a2ff226a18c6cd832a9040579c3b9f`).
+- `cardURI = https://github.com/vektorG/mandate-fleet` (the real repository URL).
+- Read-back confirmed `ownerOf == OWNER` and `agentOf ==` the corresponding agent.
+
+### Stage B1 — MockUSDC funding and approval
+
+- `getRegisterPrice` returned `8_000_021` per name, total `16_000_042` (6 decimals).
+- `mint(OWNER, 100_000_000)` tx `0xb9046a21554dc6bca4f5277fc26aebd09eae23d22df637061fae770b0130d7a4`.
+- `approve(ETHRegistrar, 16_000_042)` tx
+  `0x598385bad721ca0157ec7690c8bef7bf76c0fc73a1a802713d9d3186362f848b`.
+- No native value was sent with registration.
+
+### Stage C1 — shared resolver + G4
+
+- Shared `PermissionedResolver` proxy deployed at
+  `0x78b3A52D1256b47141320a2705490D2C32338Def`
+  (`0xd177fe633bbd300101926939b2a2037e913b8c4749d0b1d4d99a0fc432ab1b21`).
+- Initialized with `OWNER` granted `ROLES.ALL`; factory root bitmap is `0`.
+- G4 read-back: `ROLE_SET_ADDRESS = true`, `ROLE_SET_TEXT = true`,
+  `ROLE_SET_DATA = true`; OWNER root bitmap
+  `0x1111…1111`, factory root bitmap `0`.
+
+### Stage B2/B3 — commit → wait → register
+
+- Commitments persisted verbatim in `data/ens-commitments.json` and reused for the
+  reveal (no parameter changes).
+  - `mfleet-alpha`: `0x9940e343baa2d59564cb231ec181c60caeb0bd5ff9e5dd9f377fcb916205b89c`
+    (commit tx `0x630922528ed4dccd402de35eac96f6bd7799092a1a2550ed1796c76d27979ee0`)
+  - `mfleet-beta`: `0x25deb7f5bd4a00f6be72a9e7dc197ff80642472cd4d825c83c76096ebcdbe8de`
+    (commit tx `0x6ddf2ab66af7e5d5ecf516e83db197b0dfff5e9eeca0e952932ed76fe8675ffd`)
+- Waited past `MIN_COMMITMENT_AGE` (≥ 65 s) before each reveal; price was queried
+  again immediately before each `register`.
+- `mfleet-alpha` registered in
+  `0x18aad89457246e0fef6e7ef0321bf4ece188ff741384461643b7f2a531dd52d3`.
+- `mfleet-beta` registered in
+  `0x687b016462de7b165399c33c1ed88973dc10e4457aba02b8dd00b0f2a8ca7af7`.
+- `ETHRegistry.getOwner(labelhash)` returned OWNER and `getResolver(label)` returned
+  the resolver supplied at registration for both names.
+
+### Stage C4–C6 — Phase A (shared resolver)
+
+- Records written to the shared resolver for both names.
+- `decodeSetter(setText(0x00, "agent-endpoint[web]", ""))` returned
+  `arg = "agent-endpoint[web]"`, `resource = keccak256(bytes(key))`,
+  `roleBitmap = 16`.
+- `grantSetterRoles(setter, AGENT_A)` tx
+  `0x3e3f094d0c01dfeed756eaa00a90929b1808da141d8ad0bb1b5e5a003d111d01`;
+  `hasRoles(resource, ROLE_SET_TEXT, AGENT_A) == true` and AGENT_A has no root role.
+- AGENT_A then wrote `agent-endpoint[web] = "phase-a-shared-resolver-write"` on
+  `mfleet-beta.eth`: tx
+  `0xb41cdcfe287b07e7a50c69a919696ee29b54f474f58d7974048131c38e5fc141`
+  (**success**, as expected). The value is still readable on the shared resolver and
+  is asserted by `scripts/ens-verify.ts`.
+
+### Stage D0–D6 — Phase B (per-name resolvers)
+
+- Two fresh resolver proxies deployed and initialized with the same OWNER-only
+  `ROLES.ALL` grant:
+  - `resolver_A = 0xE6F50565F6631e4F1D11a4aB788e97F6187BC17e`
+    (`0xff6abd2bc972cd9be9d72ba1298bc4c741a1f4c3c0dbf311e00e0cde52185e50`)
+  - `resolver_B = 0xAE3b6A35F35CEBB1A12932d416bE5DEe12767Ad0`
+    (`0xbbf09b956d795cfee40ef547075e3277e0f8099ff66d048565fdee4874fb84fc`)
+- G4 on both: address/text/data roles `true` for OWNER, factory root bitmap `0`.
+- D0 simulations of `setResolver` passed before broadcast.
+- Repointed `mfleet-alpha` → `resolver_A`
+  (`0xaa244fe4cb3e32d7f3516bc16919cd336ec33667dbca532c03fd98015860f89d`)
+  and `mfleet-beta` → `resolver_B`
+  (`0x7a8fa50715a5cdf367279cbf9fbafcb27a75b774830acbcf0bf89e431bb17f32`);
+  `getResolver` read back both values.
+- Owner wrote the full record set to each per-name resolver.
+- `grantSetterRoles(setter, AGENT_A)` on `resolver_A` only: tx
+  `0xff637d921a4a8f97534505a08405f59a6dc6e1fc049f30c92c45bd9dea8ae40e`.
+  Confirmed `hasRoles` true on A, false on B, and no root role.
+- AGENT_A attempted the same BETA write on `resolver_B`:
+  - `eth_call` revert decoded as
+    `EACUnauthorizedAccountRoles(6654793338975874073312747529972591099847889057846901160559539720112987304856, 16, 0x55e6b3638fF4191dC5824120103Ebe90aA2388f6)`
+    with revert data
+    `0x4b27a133…a2388f6`.
+  - Real broadcast with manual `gasLimit = 300000` mined as **reverted**:
+    `0x9f87e2a9f9fcc288eede9eed9fcc02534076c8f2920d3e2547eb4a0fff24b2e2`.
+  - `mfleet-beta.eth` still resolves `agent-endpoint[web]` to the OWNER-written
+    `https://github.com/vektorG/mandate-fleet`.
+
+### Notes
+
+- The spec's suggested `src/ens/*` split and `scripts/ens-isolation.ts` were folded
+  into `scripts/ens-common.ts` / `scripts/ens-deploy.ts` stages so every network
+  action stays behind an explicit, resumable stage command. The pure modules and
+  their unit tests remain in `src/ens/` as required.
+- `data/` is gitignored; `data/ens-evidence.json` is force-added so the required
+  acceptance artifact is committed.
