@@ -52,3 +52,29 @@
 | `scripts/ens-verify.ts` | AI wrote the end-to-end acceptance verifier using viem and the Universal Resolver. |
 | `deployments/11155111.json`, `data/ens-evidence.json` | AI generated from live chain receipts. |
 | `specs/DECISIONS.md` | AI appended the Stage B/C/D execution record, G1/G2 values, and G4 results. |
+
+## TASK #2 — Uniswap Trading API + pre-sign verification
+
+### Tools used
+
+- **OpenCode / DeepSeek V4.1 Flash** — OpenAPI/source discovery, zod schemas,
+  6 RPS client, QuoterV2 eth_call, command/sentinel checks, verifier extension,
+  offline tests, and the Stage A read-only execution.
+- Human direction supplied the authoritative `specs/TASK-02.md`, the pinned
+  Sepolia constants, R1–R15, and the instruction to stop before Stage B.
+
+### Per-file notes
+
+| File | AI contribution |
+| --- | --- |
+| `src/uniswap/api.ts` | AI transcribed the `/v1/quote` and `/v1/swap` schemas from the live OpenAPI document and validated them against real responses; implemented the 6 RPS limiter and quote-only retry policy. |
+| `src/uniswap/quoter.ts` | AI implemented the QuoterV2 `quoteExactInputSingle` eth_call encoder/decoder and bps divergence helper. |
+| `src/uniswap/commands.ts` | AI implemented the R4 allowlist, `MSG_SENDER`/`ADDRESS_THIS` resolution, effective-final-recipient computation, and `CONTRACT_BALANCE` rejection. |
+| `src/uniswap/permit2.ts` | AI encoded both approval layers and the API `permitTransaction`/`permitData` validation helpers. |
+| `src/uniswap/verify.ts` | AI extended the TASK #0 verifier with R5 envelope checks, exhaustive diagnostics, and the Stage A evidence summary. |
+| `src/uniswap/execute.ts` | AI implemented the gated eth_call simulation and non-retried broadcast helper for Stage B. |
+| `src/core/calldata.ts` | AI added the R4 command allowlist, sentinel resolution, fee-tier check, and `CONTRACT_BALANCE` guards while keeping TASK #0 tests green. |
+| `scripts/task02-stage-a.ts` | AI implemented the Stage A runner; the only state-changing action is the required 20 USDC funding transfer. |
+| `tests/uniswap/*.test.ts` | AI wrote the offline schema/client/quoter/commands/permit2/verifier tests using sanitized real fixtures. |
+| `data/uniswap-evidence.json` | AI generated from the live Stage A run; no API key or headers are stored. |
+| `specs/DECISIONS.md` | AI appended the STEP 0 schemas, `minHopPriceX36` source analysis, and the Stage A blocked verdict. |

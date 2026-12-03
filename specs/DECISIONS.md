@@ -502,3 +502,237 @@ Phase B (the shipped configuration).
   their unit tests remain in `src/ens/` as required.
 - `data/` is gitignored; `data/ens-evidence.json` is force-added so the required
   acceptance artifact is committed.
+
+## 2026-12-03 — TASK #2 STEP 0: Uniswap Trading API schemas + `minHopPriceX36`
+
+### Sources (retrieved 2026-12-03)
+
+- OpenAPI document: <https://trade-api.gateway.uniswap.org/v1/api.json>.
+- Swapping API integration guide:
+  <https://developers.uniswap.org/docs/trading/swapping-api/start-building/integration-guide>.
+- Permit2 guide:
+  <https://developers.uniswap.org/docs/trading/swapping-api/concepts/permit2>.
+- `create_swap_transaction` reference:
+  <https://developers.uniswap.org/docs/api-reference/create_swap_transaction>.
+- Universal Router source, commit `3be05ae044039af7610414da0ac36e4944eea566`
+  (2026-11-09):
+  - `contracts/modules/uniswap/v3/V3SwapRouter.sol`
+  - `contracts/libraries/Constants.sol`
+  - `contracts/base/Dispatcher.sol`
+  - `contracts/libraries/Commands.sol`
+  - <https://github.com/Uniswap/universal-router/tree/3be05ae044039af7610414da0ac36e4944eea566>
+- Installed SDK: `@uniswap/universal-router-sdk@5.17.0` (source under
+  `node_modules/@uniswap/universal-router-sdk/src/`).
+
+### `POST /v1/quote`
+
+Headers (all required except where noted):
+
+```text
+x-api-key: <secret>
+content-type: application/json
+accept: application/json
+x-universal-router-version: 2.1.2
+```
+
+Required body fields (from `QuoteRequest` in the OpenAPI document): `type`
+(`EXACT_INPUT`), `amount` (base units, decimal string), `tokenInChainId`,
+`tokenOutChainId`, `tokenIn`, `tokenOut`, `swapper`. Exactly one of
+`slippageTolerance` (a **percent**, `0..100`, at most two decimals, not bps) or
+`autoSlippage: "DEFAULT"` is required. Optional: `recipient`, `routingPreference`
+(`BEST_PRICE` or `FASTEST`; with `protocols` set, only `BEST_PRICE` is allowed),
+`protocols` (for TASK #2 exactly `["V3"]`), `permitAmount` (`FULL` or `EXACT`),
+`urgency` (`NORMAL` / `FAST` / `URGENT`), `generatePermitAsTransaction`,
+`includeRouteCandidates`.
+
+Response (`QuoteResponse`): `requestId`, `routing`, `quote` (a `ClassicQuote`),
+`permitData` (nullable), `permitTransaction` (nullable), `swapTransaction`
+(optional), `isTokenApprovalApplicable`, `permitGasFee`, `swapGasFee`,
+`sponsorshipInfo` (internal). Live `ClassicQuote` fields used by TASK #2:
+`chainId`, `swapper`, `tradeType`, `route` (array of arrays of pool hops),
+`input { amount, token, maximumAmount }`, `output { amount, token, recipient,
+minimumAmount }`, `slippage`, `quoteId`, `routeString`, `priceImpact`,
+`gasFee`, `gasUseEstimate`, `blockNumber`, `txFailureReasons`,
+`aggregatedOutputs`. A V3 hop is `{ type: "v3-pool", address, tokenIn:
+{address,chainId,symbol,decimals}, tokenOut: {...}, sqrtRatioX96, liquidity,
+tickCurrent, fee, amountIn, amountOut }`. `fee` is a decimal string in
+hundredths of a bip (`"100"` = 0.01%, `"3000"` = 0.30%).
+
+Live validation (2026-12-03, 1 USDC -> WETH): `requestId`
+`e481c039e3f67129b85584c76b1b711e`, `routing: "CLASSIC"`, route
+`[v3 0xFeEd501c2B21D315F04946F85fC6416B640240b5 fee 100]`,
+`output.amount = 21154552421322`, `output.minimumAmount = 21048779659215`.
+
+### `POST /v1/swap`
+
+Headers are the same as `/v1/quote`. Required body field: `quote` (the
+`ClassicQuote` returned by `/v1/quote`). Optional: `signature` + `permitData`
+(only when `/v1/quote` returned non-null `permitData`), `refreshGasPrice`,
+`simulateTransaction`, `safetyMode: "SAFE"`, `deadline` (UNIX seconds),
+`urgency`. `signature` and `permitData` are both omitted when the quote returned
+no Permit2 message. The API does not accept a `recipient` override in
+`/v1/swap`; the recipient is fixed in the quote.
+
+Response (`CreateSwapResponse`): `requestId`, `swap` and optional `gasFee`.
+`swap` is `{ to, from?, data, value, chainId, gasLimit?, maxFeePerGas?,
+maxPriorityFeePerGas?, gasPrice? }`. `value` is a quantity string: the live UR
+response uses `"0x00"` while the schema docs say `"0"`; the client accepts both
+and normalizes to `bigint`. `data` is the Universal Router 2.1.2 `execute(...)`
+calldata. `/v1/swap` does **not** return a separate Permit2 approval
+transaction; approvals are the caller's responsibility (see below).
+
+Live validation (2026-12-03, 1 USDC -> WETH): `swap.to =
+0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3`, `swap.value = "0x00"`,
+`swap.chainId = 11155111`, decoded commands `V3_SWAP_EXACT_IN` then `SWEEP`,
+effective recipient `0x27F1E5619AA4b7AA6106Be1eA7d131cB918fA32f`.
+
+### Permit2 flow
+
+`isTokenApprovalApplicable: true` means the input token is pulled through an
+allowance. There are two equivalent API modes:
+
+1. **Permit message mode** (`generatePermitAsTransaction` omitted or false):
+   `/v1/quote` returns `permitData` with domain
+   `{ name: "Permit2", chainId: 11155111, verifyingContract:
+   0x000000000022D473030F116dDEE9F6B43aC78BA3 }`, types
+   `PermitSingle(details,spender,sigDeadline)` / `PermitDetails(token,amount,
+   expiration,nonce)`, and values `{ details: { token, amount, expiration,
+   nonce }, spender: <Universal Router>, sigDeadline }`. The swapper signs the
+   EIP-712 `PermitSingle`; the signature and `permitData` are sent back in the
+   `/v1/swap` body, and the Universal Router embeds a `PERMIT2_PERMIT` command
+   in its calldata.
+2. **Permit transaction mode** (`generatePermitAsTransaction: true`, used in
+   Stage A): `/v1/quote` returns `permitData: null` and a `permitTransaction`
+   `{ to: PERMIT2, from: swapper, data: 0x87517c45..., value: "0x00", chainId }`.
+   `0x87517c45` is `Permit2.approve(address token, address spender, uint160
+   amount, uint48 expiration)`. The live `permitTransaction` encoded
+   `token = USDC`, `spender = 0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3`
+   (`UR_2_1_2`), `amount = 0x0f4240` (1 USDC), and a uint48 expiration.
+
+In **both** modes the ERC-20 allowance to Permit2 is a separate transaction from
+the swapper: `USDC.approve(PERMIT2, amount)`. Stage B must therefore send:
+
+```text
+1. USDC.approve(PERMIT2, amount)                       // ERC-20 layer
+2. Permit2.approve(USDC, UR_2_1_2, amount, expiration) // Permit2 layer
+```
+
+If `permitTransaction` is used, verify its `to == PERMIT2`, selector
+`0x87517c45`, and encoded `spender == UR_2_1_2` before sending it. If
+`permitData` is used, verify `permitData.values.spender == UR_2_1_2` and sign
+the exact typed data. The API never returns the ERC-20 approval transaction.
+
+### `minHopPriceX36` exact encoding and semantics
+
+Authoritative implementation: Universal Router `V3SwapRouter.sol` (v2.1.2
+source above) and `Constants.sol`:
+
+```solidity
+uint256 internal constant PRICE_PRECISION = 1e36; // Constants.sol
+```
+
+**Exact-input** (`v3SwapExactInput`), per hop:
+
+```solidity
+uint256 price = amountIn * Constants.PRICE_PRECISION / previousAmountIn;
+uint256 minPrice = minHopPriceX36[hopIndex];
+if (price < minPrice) revert V3TooLittleReceivedPerHop(hopIndex, minPrice, price);
+```
+
+`previousAmountIn` is the input to the current hop; `amountIn` is the current
+hop's output and the next hop's input. Therefore each entry is a **raw-unit
+(wei-like) price floor** `tokenOut_raw / tokenIn_raw`, scaled by `1e36`:
+
+```text
+floor_i <= (out_i * 1e36) / in_i
+```
+
+It is **not** decimal-normalized. The array length must equal the number of V3
+hops: for a packed V3 path `path.length == minHopPriceX36.length * 23 + 20`,
+otherwise the router reverts `V3HopPriceAndPathLengthMismatch`. An **empty
+array disables the per-hop check** (`if (minHopPriceX36.length != 0)`), so an
+empty array is not a floor.
+
+For exact-input the floors telescope to a lower bound on final output:
+
+```text
+out_n >= amountIn * Π floor_i / (1e36)^n
+```
+
+which is exactly what `src/core/calldata.ts::checkSlippageFloors` computes. A
+weakened floor at any hop can only lower this bound, so the product check is a
+valid R3 check. For exact-output the same per-hop ratio is checked, but hops
+execute in reverse and `hopIndex` starts at `length - 1`; the verifier only
+permits `V3_SWAP_EXACT_IN`, so exact-output is out of scope.
+
+SDK side: `@uniswap/universal-router-sdk@5.17.0` defines the V2.1.1+ V3
+exact-in ABI in `src/utils/routerCommands.ts` as
+`(address recipient, uint256 amountIn, uint256 amountOutMin, bytes path, bool
+payerIsUser, uint256[] minHopPriceX36)`, and
+`src/utils/commandParser.ts` decodes it only when
+`CommandParser.parseCalldata(calldata, UniversalRouterVersion.V2_1_2)` is used.
+The README describes the value as "a 1e36-scaled price floor". The high-level
+`SwapRouter` quote path does not compute floors; they are only encoded when the
+caller supplies them.
+
+**Live API finding (2026-12-03):** every `/v1/swap` response tested for the
+1 USDC -> WETH single-hop Sepolia route returned `minHopPriceX36: []`. The
+contract treats an empty array as "disable per-hop checks", so R3 fails closed
+with `SLIPPAGE_FIELD_MISSING`. The API also selected the 0.01% pool
+(`fee = 100`, `0xFeEd501c2B21D315F04946F85fC6416B640240b5`), not the pinned
+0.30% pool (`fee = 3000`, `0x6Ce0896eAE6D4BD668fDe41BB784548fb8F59b50`).
+
+### Stage A execution (2026-12-03)
+
+- **A2 funding:** OWNER -> AGENT_A, 20 USDC (20,000,000 base units), tx
+  `0x14c7649e5c595c4e71e0c9f77ac11613f6bcefb43eb6b3deb08f890a73a94fe9`
+  (block 12264781, success,
+  <https://sepolia.etherscan.io/tx/0x14c7649e5c595c4e71e0c9f77ac11613f6bcefb43eb6b3deb08f890a73a94fe9>).
+  AGENT_A: 20 USDC, 0.049999999662085788 ETH (>= 0.04).
+- **A3 ENS:** `mfleet-beta.eth` -> `0x27F1E5619AA4b7AA6106Be1eA7d131cB918fA32f`
+  via resolver `0xAE3b6A35F35CEBB1A12932d416bE5DEe12767Ad0`;
+  `accounts[11155111]` decodes to AGENT_B; the ENSIP-28 proof at
+  `accounts[11155111][0x27f1...a32f]` decodes to `(expiresAt =
+  1827858612, signature)` and recovers AGENT_B. Consent valid.
+- **A5 quote:** 1 USDC -> WETH, V3, `BEST_PRICE`, 0.5% slippage.
+  API `amountOut = 21153650234547`; route fee 100.
+- **A6 QuoterV2:** fee 100 -> `21153650234547`; fee 3000 ->
+  `21133407737542` (both raw WETH units).
+- **A7 divergence:** 0 bps (tolerance 50 bps).
+- **A4 mandate:** owner OWNER, agent AGENT_A, USDC -> WETH,
+  `maxAmountIn = 5000000`, `minAmountOut = 21047881983374`
+  (`floor(quoterOut * 9950 / 10000)`), `allowedRouter = UR_2_1_2`,
+  `recipient = AGENT_B`, `deadline = now + 1800 + 300` (the API builds its own
+  ~30-minute deadline at swap-build time a few seconds after signing; the
+  300-second headroom keeps R7 satisfied), `nonce = now`. Signed by OWNER and
+  persisted to `data/task02-mandate.json`.
+- **A8 `/v1/swap` decode (real API calldata):**
+  - commands: `V3_SWAP_EXACT_IN` (type 0) -> `SWEEP` (type 4)
+  - effective recipient: `0x27F1E5619AA4b7AA6106Be1eA7d131cB918fA32f`
+    (AGENT_B; both the V3 swap and the SWEEP pay it)
+  - `amountIn = 1000000`
+  - `amountOutMin = 21047881983374`
+  - path: `USDC -> WETH`, fee `100`
+  - `minHopPriceX36 = []`
+  - `execute` deadline `1796326421`
+  - `swap.to = 0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3`, `value = 0`,
+    `chainId = 11155111`
+  - verifier verdict: **`SLIPPAGE_FIELD_MISSING`** (fail closed). The
+    exhaustive diagnostics also report `UNALLOWED_FEE_TIER` (fee 100 not in
+    `[3000]`).
+  - A local **control** payload (fee 3000 + explicit per-hop floors, not the API
+    calldata and never broadcast) passes the verifier (`ok`), proving the
+    verifier implementation itself is correct.
+- **Blockers for Stage B (must be resolved by a spec/API decision, not by
+  weakening checks silently):**
+  1. The API selects fee tier 100; R6 allows only `[3000]`. The API has no
+     fee-tier filter. Options: relax the mandate/R6 allowlist to include 100
+     (and re-derive `minAmountOut` from the fee-100 quote), or use the
+     SwapRouter02 fallback with the 3000 pool.
+  2. The API returns an empty `minHopPriceX36`; R3 requires a non-empty array.
+     Options: obtain calldata that populates floors (e.g. build via the SDK
+     `SwapRouter.encodeSwaps`/`RoutePlanner` with explicit floors), relax R3 to
+     rely on `amountOutMin` only, or have the API return floors. The contract
+     treats empty as "disabled", so accepting it would remove the per-hop
+     protection R3 is meant to provide.
+- **No broadcast:** no Permit2 approval and no swap was sent in Stage A.
