@@ -349,3 +349,32 @@ directly.
 
 AGENT_B exists, is an EOA (no bytecode), and holds exactly `0.02 ETH`, which satisfies
 `>= 0.02 ETH`. **A5 passes.** Stage A is clear to proceed to Stage B after review.
+
+## 2026-12-03 — TASK #1 G1/G2 pre-execution gates
+
+### G1 — `subregistry` and `referrer`
+
+Verified from the official ENSv2 registration script at
+<https://github.com/ensdomains/contracts-v2/blob/07e55a056f5b6a9c90119f501bdd05714e67dddd/contracts/script/testNames/registrar.ts>
+(retrieved 2026-12-03), which calls:
+
+```
+makeCommitment(label, owner, secret, zeroAddress, resolver, duration, zeroReferrer)
+register(label, owner, secret, zeroAddress, resolver, duration, paymentToken, zeroReferrer)
+```
+
+- `subregistry = 0x0000000000000000000000000000000000000000`. We are not issuing
+  subnames, so the name has no subregistry. Passing `ETHRegistry` is not required; the
+  official script uses the zero address.
+- `referrer = 0x0000…0000` (32 zero bytes). No referral is being paid.
+
+Both values are fixed for every `makeCommitment`/`register` call in TASK #1.
+
+### G2 — resolver before commit
+
+The Phase A shared resolver will be deployed first and its address passed into
+`makeCommitment` and `register`. If `eth_call` simulation of `register` with that
+non-zero resolver reverts, the fallback is `resolver = 0x0` followed by an ETHRegistry
+`setResolver` repoint after registration. The commitment stores the resolver address,
+so the fallback path would require a fresh commitment/commit (the existing commitment
+is bound to the original resolver and cannot be reused).
