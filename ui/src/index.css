@@ -12,20 +12,19 @@ html {
 
 body {
   margin: 0;
-  background:
-    radial-gradient(1100px 520px at 50% -12%, rgba(142, 240, 181, 0.07), transparent 60%),
-    #080a0d;
-  color: #e8ecf4;
-  font-family: Inter, system-ui, sans-serif;
+  background: #0a0a0b;
+  color: #e4e4e7;
+  font-family: Geist, Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: rgba(142, 240, 181, 0.22);
+  background: rgba(45, 212, 191, 0.22);
 }
 
 *:focus-visible {
-  outline: 1px solid #8ef0b5;
+  outline: 1px solid #2dd4bf;
   outline-offset: 2px;
 }
 
@@ -33,6 +32,17 @@ body {
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes trace-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
   }
   to {
     opacity: 1;
@@ -60,10 +70,10 @@ body {
 @keyframes dot-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(142, 240, 181, 0.35);
+    opacity: 1;
   }
   50% {
-    box-shadow: 0 0 0 4px rgba(142, 240, 181, 0);
+    opacity: 0.45;
   }
 }
 
@@ -78,12 +88,30 @@ body {
   }
 }
 
+@keyframes reason-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .animate-fade-up {
   animation: fade-up 320ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
 .animate-verdict {
-  animation: verdict-in 240ms ease-out both;
+  animation: verdict-in 200ms ease-out both;
+}
+
+.reason-fade {
+  animation: reason-in 150ms ease-out both;
+}
+
+/* Trace append: 120ms fade + 2px rise. Never jumps. */
+.trace-row {
+  animation: trace-in 120ms ease-out both;
 }
 
 .pipeline-token {
@@ -92,22 +120,22 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: #8ef0b5;
-  box-shadow: 0 0 10px rgba(142, 240, 181, 0.8);
-  animation: token-travel 900ms ease-in-out infinite;
+  background: #2dd4bf;
+  animation: token-travel 500ms ease-in-out infinite;
 }
 
 .dot-live {
   animation: dot-pulse 2.4s ease-in-out infinite;
 }
 
+/* Diff rows: field-level highlight with a 60ms stagger (delay set inline). */
 .diff-row {
-  animation: fade-up 300ms ease-out both;
+  animation: fade-up 120ms ease-out both;
 }
 
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: #242b36 transparent;
+  scrollbar-color: #2a2a30 transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -120,5 +148,9 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+  }
+  .pipeline-token {
+    display: none;
   }
 }

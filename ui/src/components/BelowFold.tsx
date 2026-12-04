@@ -99,7 +99,7 @@ export function BelowFold() {
     <div className="mt-10 space-y-8 border-t border-line pt-8">
       <section>
         <div className="flex items-center gap-2">
-          <Boxes size={14} strokeWidth={1.5} className="text-accent" />
+          <Boxes size={14} strokeWidth={1.5} className="text-secondary" />
           <h2 className="text-[13px] font-semibold">Architecture</h2>
           <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
             one verifier, two runtimes
@@ -109,20 +109,20 @@ export function BelowFold() {
           {ARCHITECTURE.map((item, index) => (
             <div key={item.title} className="relative rounded-lg border border-line bg-panel p-3">
               <div className="flex items-center justify-between">
-                <span className="flex h-6 w-6 items-center justify-center rounded border border-line bg-raised text-accent">
+                <span className="flex h-6 w-6 items-center justify-center rounded border border-line bg-raised text-secondary">
                   <item.icon size={12} strokeWidth={1.5} />
                 </span>
-                <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted/60">
+                <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted">
                   {item.tag}
                 </span>
               </div>
-              <p className="mt-2 text-[11.5px] font-medium text-ink">{item.title}</p>
-              <p className="mt-1 text-[10.5px] leading-relaxed text-muted">{item.body}</p>
+              <p className="mt-2 text-[11.5px] font-medium text-primary">{item.title}</p>
+              <p className="mt-1 text-[10.5px] leading-relaxed text-secondary">{item.body}</p>
               {index < ARCHITECTURE.length - 1 ? (
                 <GitPullRequestArrow
                   size={12}
                   strokeWidth={1.5}
-                  className="absolute -right-[9px] top-5 z-10 hidden text-line md:block"
+                  className="absolute -right-[9px] top-5 z-10 hidden text-muted md:block"
                 />
               ) : null}
             </div>
@@ -133,7 +133,7 @@ export function BelowFold() {
       <section className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <div>
           <div className="flex items-center gap-2">
-            <ClipboardCheck size={14} strokeWidth={1.5} className="text-accent" />
+            <ClipboardCheck size={14} strokeWidth={1.5} className="text-secondary" />
             <h2 className="text-[13px] font-semibold">Roadmap</h2>
           </div>
           <div className="mt-3 space-y-1.5">
@@ -149,12 +149,12 @@ export function BelowFold() {
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-2">
-                    <p className="text-[11.5px] font-medium text-ink">{item.title}</p>
-                    <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted/70">
+                    <p className="text-[11.5px] font-medium text-primary">{item.title}</p>
+                    <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted">
                       {item.state}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">{item.body}</p>
+                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-secondary">{item.body}</p>
                 </div>
               </div>
             ))}
@@ -163,19 +163,19 @@ export function BelowFold() {
 
         <div>
           <div className="flex items-center gap-2">
-            <Code2 size={14} strokeWidth={1.5} className="text-accent" />
+            <Code2 size={14} strokeWidth={1.5} className="text-secondary" />
             <h2 className="text-[13px] font-semibold">Team</h2>
-            <span className="font-mono text-[9px] text-muted/70">roles, not avatars</span>
+            <span className="font-mono text-[9px] text-muted">roles, not avatars</span>
           </div>
           <div className="mt-3 space-y-1.5">
             {TEAM.map((member) => (
               <div key={member.role} className="flex items-start gap-2.5 rounded-lg border border-line bg-panel px-3 py-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-raised font-mono text-[9px] text-accent">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-raised font-mono text-[9px] text-secondary">
                   {member.initials}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-ink">{member.role}</p>
-                  <p className="mt-0.5 text-[10px] leading-relaxed text-muted">{member.body}</p>
+                  <p className="text-[11px] font-medium text-primary">{member.role}</p>
+                  <p className="mt-0.5 text-[10px] leading-relaxed text-secondary">{member.body}</p>
                 </div>
               </div>
             ))}
@@ -185,7 +185,7 @@ export function BelowFold() {
 
       <section>
         <div className="flex items-center gap-2">
-          <Landmark size={14} strokeWidth={1.5} className="text-accent" />
+          <Landmark size={14} strokeWidth={1.5} className="text-secondary" />
           <h2 className="text-[13px] font-semibold">Links</h2>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -223,23 +223,23 @@ export function BelowFold() {
               className="group rounded-lg border border-line bg-panel p-3 transition-colors hover:border-accent/40"
             >
               <div className="flex items-center justify-between">
-                <link.icon size={13} strokeWidth={1.5} className="text-muted group-hover:text-accent" />
-                <ArrowUpRight size={11} strokeWidth={1.5} className="text-muted/50" />
+                <link.icon size={13} strokeWidth={1.5} className="text-muted group-hover:text-secondary" />
+                <ArrowUpRight size={11} strokeWidth={1.5} className="text-muted" />
               </div>
               <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
                 {link.label}
               </p>
-              <p className="mt-0.5 truncate font-mono text-[10px] text-ink">{link.value}</p>
+              <p className="mt-0.5 truncate font-mono text-[10px] text-primary">{link.value}</p>
             </a>
           ))}
         </div>
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted/70">
+        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
           MandateFleet · pre-sign guardrails · Sepolia 11155111
         </p>
-        <p className="font-mono text-[9px] text-muted/60">
+        <p className="font-mono text-[9px] text-muted">
           read-only console · no keys · no signing · no broadcast
         </p>
       </footer>

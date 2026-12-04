@@ -4,18 +4,39 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#080a0d",
-        panel: "#0f1217",
-        raised: "#141920",
-        line: "#242b36",
-        muted: "#8790a3",
-        accent: "#8ef0b5",
-        danger: "#ff6464",
-        warn: "#f0c96a",
+        // Surfaces (DESIGN_BRAIN §4)
+        bg: "#0A0A0B",
+        surface: "#131316",
+        "surface-2": "#1A1A1E",
+        line: "rgba(255, 255, 255, 0.08)",
+        // Text hierarchy
+        primary: "#E4E4E7",
+        secondary: "#A1A1AA",
+        muted: "#71717A",
+        // One brand accent: teal
+        accent: "#2DD4BF",
+        // Semantic state colours (functional, not accents)
+        idle: "#71717A",
+        active: "#60A5FA",
+        passed: "#4ADE80",
+        blocked: "#F87171",
+        warning: "#FBBF24",
+        // Legacy aliases retained so existing utility names keep working.
+        ink: "#0A0A0B",
+        panel: "#131316",
+        raised: "#1A1A1E",
+        danger: "#F87171",
+        warn: "#FBBF24",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        mono: ["IBM Plex Mono", "ui-monospace", "monospace"],
+        sans: ["Geist", "Inter", "system-ui", "sans-serif"],
+        mono: ["Geist Mono", "JetBrains Mono", "ui-monospace", "monospace"],
+      },
+      borderRadius: {
+        DEFAULT: "6px",
+        panel: "8px",
+        control: "6px",
+        field: "4px",
       },
     },
   },

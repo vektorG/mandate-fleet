@@ -19,7 +19,7 @@ import { DEFAULT_FIELDS, runVerifier, type EditableFields } from "../lib/verifie
 import { shortHash } from "../lib/format";
 import { Pipeline, PIPELINE_STEPS } from "./Pipeline";
 import { DiffTable } from "./DiffTable";
-import { Prov, SourceLine } from "./Provenance";
+import { CopyButton, Prov, SourceLine } from "./Provenance";
 
 type Selection = { kind: "raw" } | { kind: "hardened" } | { kind: "attack"; id: string };
 
@@ -38,41 +38,61 @@ function verdictLabel(result: UniswapVerifyResult): string {
 }
 
 function TracePanel({ result }: { result: UniswapVerifyResult }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const pausedRef = useRef(false);
+
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (node === null || pausedRef.current) return;
+    node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+  }, [result.trace.length]);
+
   return (
-    <div className="space-y-1">
-      {result.trace.map((event) => (
-        <div
-          key={`${event.step}-${event.ts}`}
-          className="flex items-start gap-2 rounded border border-transparent px-1 py-1 font-mono text-[10.5px] leading-relaxed transition-colors hover:border-line/70"
-        >
-          <span className="mt-[1px] w-14 shrink-0 text-muted">{event.step}</span>
-          <span
-            className={`mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full ${
-              event.verdict === "pass"
-                ? "bg-accent"
-                : event.verdict === "fail"
-                  ? "bg-danger"
-                  : "bg-muted/40"
-            }`}
-          />
-          <span
-            className={
-              event.verdict === "fail"
-                ? "text-danger"
-                : event.verdict === "pass"
-                  ? "text-ink/90"
-                  : "text-muted/60"
-            }
+    <div
+      ref={scrollRef}
+      onMouseEnter={() => {
+        pausedRef.current = true;
+      }}
+      onMouseLeave={() => {
+        pausedRef.current = false;
+      }}
+      className="scroll-thin max-h-44 overflow-y-auto rounded-field border border-line bg-bg p-1"
+    >
+      <div className="space-y-1">
+        {result.trace.map((event) => (
+          <div
+            key={`${event.step}-${event.ts}`}
+            className="trace-row flex items-start gap-2 rounded-field border border-transparent px-1 py-1 font-mono text-[10.5px] leading-relaxed transition-colors hover:border-line"
           >
-            {event.code ?? event.verdict}
-          </span>
-          {event.details !== undefined ? (
-            <span className="min-w-0 truncate text-muted/60" title={JSON.stringify(event.details)}>
-              {JSON.stringify(event.details)}
+            <span className="mt-[1px] w-14 shrink-0 text-muted">{event.step}</span>
+            <span
+              className={`mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full ${
+                event.verdict === "pass"
+                  ? "bg-passed"
+                  : event.verdict === "fail"
+                    ? "bg-blocked"
+                    : "bg-idle"
+              }`}
+            />
+            <span
+              className={
+                event.verdict === "fail"
+                  ? "text-blocked"
+                  : event.verdict === "pass"
+                    ? "text-passed"
+                    : "text-muted"
+              }
+            >
+              {event.code ?? event.verdict}
             </span>
-          ) : null}
-        </div>
-      ))}
+            {event.details !== undefined ? (
+              <span className="min-w-0 truncate text-secondary" title={JSON.stringify(event.details)}>
+                {JSON.stringify(event.details)}
+              </span>
+            ) : null}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -86,10 +106,10 @@ function CallCard({
 }) {
   const blocked = !payload.verdict.ok;
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-panel">
+    <div className="overflow-hidden rounded-panel border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <div>
-          <p className="text-[12px] font-medium text-ink">{title}</p>
+          <p className="text-[12px] font-medium text-primary">{title}</p>
           <p className="font-mono text-[10px] text-muted">{payload.label}</p>
         </div>
         <Prov kind="RECORDED" meta={payload.provenance} />
@@ -99,11 +119,11 @@ function CallCard({
           <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
             Chain call
           </p>
-          <p className="mt-1 inline-flex items-center gap-1.5 font-mono text-[12px] text-ink">
-            <Check size={12} strokeWidth={2} className="text-accent" />
+          <p className="mt-1 inline-flex items-center gap-1.5 font-mono text-[12px] text-primary">
+            <Check size={12} strokeWidth={2} className="text-secondary" />
             {payload.chainCall}
           </p>
-          <p className="mt-0.5 font-mono text-[9px] text-muted/70">
+          <p className="mt-0.5 font-mono text-[9px] text-muted">
             eth_call simulation
           </p>
         </div>
@@ -113,7 +133,7 @@ function CallCard({
           </p>
           <p
             className={`mt-1 inline-flex items-center gap-1.5 font-mono text-[12px] ${
-              blocked ? "text-danger" : "text-accent"
+              blocked ? "text-blocked" : "text-passed"
             }`}
           >
             {blocked ? (
@@ -123,7 +143,7 @@ function CallCard({
             )}
             {blocked ? "BLOCKS" : "ALLOWS"}
           </p>
-          <p className="mt-0.5 font-mono text-[9px] text-muted/70">
+          <p className="mt-0.5 font-mono text-[9px] text-muted">
             {blocked ? payload.verdict.code : "all 8 checks pass"}
           </p>
         </div>
@@ -133,13 +153,13 @@ function CallCard({
           <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
             minHopPriceX36
           </p>
-          <span className="font-mono text-[9px] text-muted/60">
+          <span className="font-mono text-[9px] text-muted">
             {payload.broadcast ? "broadcast" : "never broadcast"}
           </span>
         </div>
         <p
           className={`mt-1 break-all font-mono text-[11px] leading-relaxed ${
-            blocked ? "text-danger" : "text-ink"
+            blocked ? "text-danger" : "text-primary"
           }`}
         >
           {payload.decoded.minHopPriceX36.length === 0
@@ -147,17 +167,21 @@ function CallCard({
             : `[${payload.decoded.minHopPriceX36[0]}]`}
         </p>
         {payload.txHash && payload.explorer ? (
-          <a
-            href={payload.explorer}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] text-accent hover:underline"
-          >
-            {shortHash(payload.txHash)}
-            <ExternalLink size={9} strokeWidth={1.5} />
-          </a>
+          <span className="mt-2 inline-flex items-center gap-1.5 font-mono text-[10px]">
+            <a
+              href={payload.explorer}
+              target="_blank"
+              rel="noreferrer"
+              title={payload.txHash}
+              className="inline-flex items-center gap-1 text-secondary hover:text-primary hover:underline"
+            >
+              {shortHash(payload.txHash)}
+              <ExternalLink size={9} strokeWidth={1.5} />
+            </a>
+            <CopyButton value={payload.txHash} />
+          </span>
         ) : (
-          <p className="mt-2 font-mono text-[10px] text-muted/70">
+          <p className="mt-2 font-mono text-[10px] text-muted">
             raw payload never signed or sent
           </p>
         )}
@@ -188,10 +212,10 @@ function VerdictPanel({
   const selection = run?.selection ?? { kind: "hardened" as const };
 
   return (
-    <div className="rounded-xl border border-line bg-panel">
+    <div className="rounded-panel border border-line bg-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div className="flex items-center gap-2">
-          <Terminal size={14} strokeWidth={1.5} className="text-accent" />
+          <Terminal size={14} strokeWidth={1.5} className="text-secondary" />
           <p className="text-[12px] font-medium">Verifier run</p>
           <Prov kind="SIMULATED" meta="identical backend module" />
         </div>
@@ -202,7 +226,7 @@ function VerdictPanel({
             className={`rounded border px-2 py-1 font-mono text-[10px] transition-colors ${
               selection.kind === "raw"
                 ? "border-danger/50 bg-danger/10 text-danger"
-                : "border-line text-muted hover:text-ink"
+                : "border-line text-muted hover:text-primary"
             }`}
           >
             raw
@@ -213,7 +237,7 @@ function VerdictPanel({
             className={`rounded border px-2 py-1 font-mono text-[10px] transition-colors ${
               selection.kind === "hardened"
                 ? "border-accent/50 bg-accent/10 text-accent"
-                : "border-line text-muted hover:text-ink"
+                : "border-line text-muted hover:text-primary"
             }`}
           >
             hardened
@@ -236,7 +260,7 @@ function VerdictPanel({
                 <span
                   key={`${verdictLabel(result)}-${run?.calldata.slice(0, 10)}`}
                   className={`animate-verdict inline-flex items-center gap-2 font-mono text-[18px] font-semibold ${
-                    result.ok ? "text-accent" : "text-danger"
+                    result.ok ? "text-passed" : "text-blocked"
                   }`}
                 >
                   {result.ok ? (
@@ -254,7 +278,7 @@ function VerdictPanel({
               ) : null}
             </div>
             {result !== undefined && !result.ok ? (
-              <p className="mt-1 break-words font-mono text-[10.5px] leading-relaxed text-muted">
+              <p className="reason-fade mt-1 break-words font-mono text-[10.5px] leading-relaxed text-secondary">
                 {result.details}
               </p>
             ) : null}
@@ -274,13 +298,13 @@ function VerdictPanel({
           <p className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
             Trace · {PIPELINE_STEPS.length} checks
           </p>
-          <div className="scroll-thin max-h-44 overflow-y-auto rounded border border-line/60 bg-ink/40 p-1">
-            {result === undefined ? (
+          {result === undefined ? (
+            <div className="rounded-field border border-line bg-bg p-1">
               <p className="p-2 font-mono text-[10px] text-muted">no run yet</p>
-            ) : (
-              <TracePanel result={result} />
-            )}
-          </div>
+            </div>
+          ) : (
+            <TracePanel result={result} />
+          )}
         </div>
 
         <div>
@@ -299,12 +323,12 @@ function VerdictPanel({
                   className={`flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-left transition-colors disabled:opacity-50 ${
                     active
                       ? "border-danger/50 bg-danger/10"
-                      : "border-line bg-raised/40 hover:border-danger/30 hover:bg-raised"
+                      : "border-line bg-raised hover:border-danger/30 hover:bg-raised"
                   }`}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[11px] text-ink">{item.label}</span>
-                    <span className="block font-mono text-[9px] text-muted/70">{item.expected}</span>
+                    <span className="block truncate text-[11px] text-primary">{item.label}</span>
+                    <span className="block font-mono text-[9px] text-muted">{item.expected}</span>
                   </span>
                   <Zap size={11} strokeWidth={1.5} className={active ? "text-danger" : "text-muted"} />
                 </button>
@@ -426,7 +450,7 @@ export function Guardrail() {
     <div className="space-y-6">
       <section className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-end">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-accent">
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-secondary">
             Pre-sign verification · TASK #3
           </p>
           <h1 className="mt-2 max-w-xl text-[26px] font-semibold leading-[1.15] tracking-tight sm:text-[32px]">
@@ -434,8 +458,8 @@ export function Guardrail() {
             <br />
             is not the payload you signed.
           </h1>
-          <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-muted">
-            Universal Router 2.1.2 has an <span className="text-ink">amountOutMin</span> safety net,
+          <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-secondary">
+            Universal Router 2.1.2 has an <span className="text-primary">amountOutMin</span> safety net,
             but no per-hop price floor. MandateFleet adds the missing field, then verifies
             the exact calldata the agent will send — with the same TypeScript module that runs
             in CI.
@@ -448,7 +472,7 @@ export function Guardrail() {
             { label: "signing calls", value: "0" },
           ].map((stat) => (
             <div key={stat.label} className="rounded-lg border border-line bg-panel px-3 py-3">
-              <p className="font-mono text-[18px] font-semibold text-ink">{stat.value}</p>
+              <p className="font-mono text-[18px] font-semibold text-primary">{stat.value}</p>
               <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
                 {stat.label}
               </p>
@@ -474,7 +498,7 @@ export function Guardrail() {
         />
       </section>
 
-      <section className="rounded-xl border border-line bg-panel/60 px-4 py-3">
+      <section className="rounded-panel border border-line bg-panel px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
             one-field diff
@@ -485,14 +509,14 @@ export function Guardrail() {
           </span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[11px]">
-          <code className="rounded border border-danger/30 bg-danger/5 px-2 py-1 text-danger">
+          <code className="rounded-field border border-blocked/30 bg-blocked/10 px-2 py-1 text-blocked">
             [{floorBefore.join(", ")}]
           </code>
           <ArrowRight size={13} strokeWidth={1.5} className="text-muted" />
-          <code className="max-w-full overflow-x-auto rounded border border-accent/30 bg-accent/5 px-2 py-1 text-accent">
+          <code className="max-w-full overflow-x-auto rounded-field border border-passed/30 bg-passed/10 px-2 py-1 text-passed">
             [{floorAfter.join(", ")}]
           </code>
-          <span className="font-mono text-[9px] text-muted/70">
+          <span className="font-mono text-[9px] text-muted">
             nothing else changes
           </span>
         </div>
@@ -509,10 +533,10 @@ export function Guardrail() {
         />
 
         <div className="space-y-3">
-          <div className="rounded-xl border border-line bg-panel">
+          <div className="rounded-panel border border-line bg-panel">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <div className="flex items-center gap-2">
-                <RotateCcw size={13} strokeWidth={1.5} className="text-accent" />
+                <RotateCcw size={13} strokeWidth={1.5} className="text-secondary" />
                 <p className="text-[12px] font-medium">Editable mandate</p>
               </div>
               <button
@@ -521,7 +545,7 @@ export function Guardrail() {
                   setFields(DEFAULT_FIELDS);
                   void execute({ kind: "hardened" }, DEFAULT_FIELDS);
                 }}
-                className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted hover:text-ink"
+                className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted hover:text-primary"
               >
                 reset
               </button>
@@ -541,26 +565,26 @@ export function Guardrail() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-line bg-panel p-3">
+          <div className="rounded-panel border border-line bg-panel p-3">
             <div className="flex items-center gap-2">
-              <CircleSlash size={13} strokeWidth={1.5} className="text-accent" />
+              <CircleSlash size={13} strokeWidth={1.5} className="text-secondary" />
               <p className="text-[11px] font-medium">No keys in the browser</p>
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            <p className="mt-1.5 text-[11px] leading-relaxed text-secondary">
               This console imports the verifier only. It never asks for a private key,
               never signs, and never broadcasts.
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <div className="rounded border border-line bg-ink/40 px-2 py-1.5 font-mono text-[10px]">
+              <div className="rounded border border-line bg-bg px-2 py-1.5 font-mono text-[10px]">
                 <span className="text-muted">signing calls: </span>
-                <span className="text-accent">0</span>
+                <span className="text-secondary">0</span>
               </div>
-              <div className="rounded border border-line bg-ink/40 px-2 py-1.5 font-mono text-[10px]">
+              <div className="rounded border border-line bg-bg px-2 py-1.5 font-mono text-[10px]">
                 <span className="text-muted">broadcast calls: </span>
-                <span className="text-accent">0</span>
+                <span className="text-secondary">0</span>
               </div>
             </div>
-            <p className="mt-2 font-mono text-[9px] text-muted/70">
+            <p className="mt-2 font-mono text-[9px] text-muted">
               build scan also fails on any private key or API key in dist
             </p>
           </div>
@@ -578,11 +602,11 @@ export function Guardrail() {
             </div>
             <DiffTable before={captured.hardened.decoded} after={run.decoded} />
           </div>
-          <div className="rounded-xl border border-line bg-panel p-3">
+          <div className="rounded-panel border border-line bg-panel p-3">
             <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
               tampered calldata
             </p>
-            <pre className="scroll-thin mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-all rounded border border-line/60 bg-ink/40 p-2 font-mono text-[9.5px] leading-relaxed text-muted">
+            <pre className="scroll-thin mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-all rounded border border-line bg-bg p-2 font-mono text-[9.5px] leading-relaxed text-secondary">
               {run.calldata}
             </pre>
           </div>
@@ -605,14 +629,14 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block font-mono text-[9px] uppercase tracking-[0.1em] text-muted/80">
+      <span className="mb-1 block font-mono text-[9px] uppercase tracking-[0.1em] text-secondary">
         {label}
       </span>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
         spellCheck={false}
-        className={`w-full rounded border border-line bg-ink/50 px-2 py-1.5 text-[11px] text-ink outline-none transition-colors focus:border-accent/50 ${
+        className={`w-full rounded-field border border-line bg-surface-2 px-2 py-1.5 text-[11px] text-primary outline-none transition-colors focus:border-accent/50 ${
           mono ? "font-mono" : "font-mono"
         }`}
       />

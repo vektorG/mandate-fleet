@@ -19,10 +19,10 @@ export function Header({
   rpc: "checking" | "up" | "down";
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-ink/85 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded border border-accent/40 bg-accent/10 text-accent">
+          <span className="flex h-7 w-7 items-center justify-center rounded border border-line bg-surface-2 text-primary">
             <ShieldCheck size={16} strokeWidth={1.5} />
           </span>
           <div className="leading-tight">
@@ -42,12 +42,12 @@ export function Header({
               aria-current={tab === item.id ? "page" : undefined}
               className={`group rounded border px-3 py-1.5 text-left transition-colors ${
                 tab === item.id
-                  ? "border-line bg-raised text-ink"
-                  : "border-transparent text-muted hover:border-line hover:text-ink"
+                  ? "border-accent/40 bg-accent/10 text-accent"
+                  : "border-transparent text-muted hover:border-line hover:text-primary"
               }`}
             >
               <span className="block text-[12px] font-medium">{item.label}</span>
-              <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-muted/70">
+              <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
                 {item.hint}
               </span>
             </button>
@@ -56,7 +56,7 @@ export function Header({
 
         <div className="ml-auto flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded border border-line bg-panel px-2 py-1 font-mono text-[10px] text-muted">
-            <Radio size={11} strokeWidth={1.5} className="text-accent" />
+            <Radio size={11} strokeWidth={1.5} className="text-secondary" />
             Sepolia · 11155111
           </span>
           <span
@@ -84,7 +84,7 @@ export function Header({
             href={GITHUB_URL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded border border-line bg-panel px-2 py-1 font-mono text-[10px] text-muted transition-colors hover:border-accent/40 hover:text-ink"
+            className="inline-flex items-center gap-1 rounded border border-line bg-panel px-2 py-1 font-mono text-[10px] text-muted transition-colors hover:border-accent/40 hover:text-primary"
           >
             <Github size={11} strokeWidth={1.5} />
             source

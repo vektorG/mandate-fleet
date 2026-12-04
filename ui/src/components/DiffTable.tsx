@@ -36,7 +36,7 @@ export function DiffTable({
   const rows = rowsOf(before, after);
   return (
     <div className="overflow-hidden rounded-lg border border-line">
-      <div className="grid grid-cols-[130px_1fr_1fr] border-b border-line bg-raised/70 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+      <div className="grid grid-cols-[130px_1fr_1fr] border-b border-line bg-raised px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
         <span>field</span>
         <span>recorded</span>
         <span>current</span>
@@ -44,7 +44,7 @@ export function DiffTable({
       {rows.map((row, index) => (
         <div
           key={row.field}
-          className={`diff-row grid grid-cols-[130px_1fr_1fr] items-start gap-2 border-b border-line/60 px-3 py-2 font-mono text-[11px] last:border-0 ${
+          className={`diff-row grid grid-cols-[130px_1fr_1fr] items-start gap-2 border-b border-line px-3 py-2 font-mono text-[11px] last:border-0 ${
             row.changed ? "bg-warn/[0.06]" : ""
           }`}
           style={animate ? { animationDelay: `${index * 60}ms` } : undefined}
@@ -53,7 +53,7 @@ export function DiffTable({
           <span className="truncate text-muted" title={row.before}>
             {row.before}
           </span>
-          <span className={`truncate ${row.changed ? "text-ink" : "text-muted"}`} title={row.after}>
+          <span className={`truncate ${row.changed ? "text-primary" : "text-muted"}`} title={row.after}>
             {row.after}
           </span>
         </div>
