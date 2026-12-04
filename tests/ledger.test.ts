@@ -1,9 +1,10 @@
+import { tmpdir } from "node:os";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SpendLedger } from "../src/core/ledger.js";
 
-const TEST_ROOT = "/tmp/opencode";
+const TEST_ROOT = tmpdir();
 
 let dir: string;
 
