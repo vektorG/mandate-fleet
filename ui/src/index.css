@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1100px 520px at 50% -12%, rgba(142, 240, 181, 0.07), transparent 60%),
+    #080a0d;
+  color: #e8ecf4;
+  font-family: Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(142, 240, 181, 0.22);
+}
+
+*:focus-visible {
+  outline: 1px solid #8ef0b5;
+  outline-offset: 2px;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes token-travel {
+  0% {
+    left: 0%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes dot-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(142, 240, 181, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(142, 240, 181, 0);
+  }
+}
+
+@keyframes verdict-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 320ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.animate-verdict {
+  animation: verdict-in 240ms ease-out both;
+}
+
+.pipeline-token {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #8ef0b5;
+  box-shadow: 0 0 10px rgba(142, 240, 181, 0.8);
+  animation: token-travel 900ms ease-in-out infinite;
+}
+
+.dot-live {
+  animation: dot-pulse 2.4s ease-in-out infinite;
+}
+
+.diff-row {
+  animation: fade-up 300ms ease-out both;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #242b36 transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
