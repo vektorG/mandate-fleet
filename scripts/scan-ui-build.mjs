@@ -27,6 +27,20 @@ const FORBIDDEN = [
   "node:module",
   "createRequire",
   "dotenv/config",
+  "decoder-parity.node.test",
+];
+
+/**
+ * The SDK package name appears once as human-readable UI copy ("Reference
+ * decoder (@uniswap/universal-router-sdk ...)"), which is allowed. What must
+ * never appear is a module import, require, or vendored path for the package.
+ */
+const FORBIDDEN_MODULE_PATTERNS = [
+  /from\s*["'`]@uniswap\/universal-router-sdk/,
+  /require\(\s*["'`]@uniswap\/universal-router-sdk/,
+  /node_modules\/@uniswap\/universal-router-sdk/,
+  /CommandParser\.parseCalldata/,
+  /parseV3PathExactIn/,
 ];
 
 /**
@@ -125,6 +139,11 @@ function main() {
 
     for (const pattern of FORBIDDEN) {
       if (text.includes(pattern)) failures.push(`${label}: forbidden string "${pattern}"`);
+    }
+    for (const pattern of FORBIDDEN_MODULE_PATTERNS) {
+      if (pattern.test(text)) {
+        failures.push(`${label}: forbidden SDK module reference (${pattern})`);
+      }
     }
     for (const secret of secrets) {
       if (text.includes(secret.value)) {

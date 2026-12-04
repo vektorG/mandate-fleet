@@ -60,6 +60,33 @@ const V3_EXACT_IN_ABI = [
   { type: "uint256[]" },
 ] as const;
 
+const V3_EXACT_OUT_ABI = [
+  { type: "address" },
+  { type: "uint256" },
+  { type: "uint256" },
+  { type: "bytes" },
+  { type: "bool" },
+  { type: "uint256[]" },
+] as const;
+
+const V2_EXACT_IN_ABI = [
+  { type: "address" },
+  { type: "uint256" },
+  { type: "uint256" },
+  { type: "address[]" },
+  { type: "bool" },
+  { type: "uint256[]" },
+] as const;
+
+const V2_EXACT_OUT_ABI = [
+  { type: "address" },
+  { type: "uint256" },
+  { type: "uint256" },
+  { type: "address[]" },
+  { type: "bool" },
+  { type: "uint256[]" },
+] as const;
+
 const THREE_FIELD_ABI = [
   { type: "address" },
   { type: "address" },
@@ -89,6 +116,29 @@ function decodePath(path: Hex): readonly { tokenIn: Address; tokenOut: Address; 
   return out;
 }
 
+/**
+ * The exact-output path is encoded in reverse. Mirrors the canonical SDK
+ * `parseV3PathExactOut` so the differential parity test compares the same hop
+ * order and fee tiers.
+ */
+function decodePathExactOut(path: Hex): readonly { tokenIn: Address; tokenOut: Address; fee: number }[] {
+  const body = path.slice(2);
+  if (body.length < 40) throw new Error("V3 exact-out path is truncated");
+  const out: { tokenIn: Address; tokenOut: Address; fee: number }[] = [];
+  let tokenIn = `0x${body.slice(body.length - 40)}` as Address;
+  let loc = body.length - 86;
+  while (loc >= 0) {
+    if (loc + 46 > body.length) throw new Error("V3 exact-out path hop is truncated");
+    const tokenOut = `0x${body.slice(loc, loc + 40)}` as Address;
+    const fee = Number.parseInt(body.slice(loc + 40, loc + 46), 16);
+    out.push({ tokenIn, tokenOut, fee });
+    tokenIn = tokenOut;
+    loc -= 46;
+  }
+  if (out.length === 0) throw new Error("V3 exact-out path has no hops");
+  return out;
+}
+
 function commandParams(
   name: string,
   type: number,
@@ -103,6 +153,42 @@ function commandParams(
     params.set("amountIn", amountIn);
     params.set("amountOutMin", amountOutMin);
     params.set("path", decodePath(rawPath));
+    params.set("payerIsUser", payerIsUser);
+    params.set("minHopPriceX36", floors);
+    return params;
+  }
+
+  if (type === CommandType.V3_SWAP_EXACT_OUT) {
+    const [recipient, amountOut, amountInMax, rawPath, payerIsUser, floors] =
+      decodeAbiParameters(V3_EXACT_OUT_ABI, input);
+    params.set("recipient", recipient);
+    params.set("amountOut", amountOut);
+    params.set("amountInMax", amountInMax);
+    params.set("path", decodePathExactOut(rawPath));
+    params.set("payerIsUser", payerIsUser);
+    params.set("minHopPriceX36", floors);
+    return params;
+  }
+
+  if (type === CommandType.V2_SWAP_EXACT_IN) {
+    const [recipient, amountIn, amountOutMin, path, payerIsUser, floors] =
+      decodeAbiParameters(V2_EXACT_IN_ABI, input);
+    params.set("recipient", recipient);
+    params.set("amountIn", amountIn);
+    params.set("amountOutMin", amountOutMin);
+    params.set("path", path);
+    params.set("payerIsUser", payerIsUser);
+    params.set("minHopPriceX36", floors);
+    return params;
+  }
+
+  if (type === CommandType.V2_SWAP_EXACT_OUT) {
+    const [recipient, amountOut, amountInMax, path, payerIsUser, floors] =
+      decodeAbiParameters(V2_EXACT_OUT_ABI, input);
+    params.set("recipient", recipient);
+    params.set("amountOut", amountOut);
+    params.set("amountInMax", amountInMax);
+    params.set("path", path);
     params.set("payerIsUser", payerIsUser);
     params.set("minHopPriceX36", floors);
     return params;
