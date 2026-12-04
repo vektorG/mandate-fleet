@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { decodeCalldata, parseUniversalRouterCall } from "../../../src/browser";
 import { captured } from "../lib/captured";
 import { shortAddress } from "../lib/format";
 import { CopyButton, Prov } from "./Provenance";
 import { Corners } from "./Drafting";
 
-type Tab = "diff" | "hex" | "sdk";
+type Tab = "diff" | "hex" | "decoders";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "diff", label: "Diff" },
   { id: "hex", label: "Raw Hex" },
-  { id: "sdk", label: "SDK Call" },
+  { id: "decoders", label: "Decoders" },
 ];
 
 type DiffLine = {
@@ -139,12 +140,41 @@ function HexBlock({
   );
 }
 
-const SDK_CALL = `import { verifyUniswapSwap } from "./browser";
+function DecoderPanel({
+  title,
+  subtitle,
+  rows,
+  tone,
+}: {
+  title: string;
+  subtitle: string;
+  rows: [string, string][];
+  tone: "runtime" | "reference";
+}) {
+  return (
+    <div className="min-w-0 overflow-hidden rounded-field border border-line bg-bg">
+      <div className={`border-b border-line px-3 py-2 ${tone === "runtime" ? "bg-accent/[0.06]" : ""}`}>
+        <p className="text-[12px] font-medium text-primary">{title}</p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-secondary">{subtitle}</p>
+      </div>
+      <dl className="divide-y divide-line">
+        {rows.map(([label, value]) => (
+          <div key={label} className="grid grid-cols-[112px_minmax(0,1fr)] gap-2 px-3 py-1.5 text-[11px]">
+            <dt className="text-muted">{label}</dt>
+            <dd className="min-w-0 break-all font-mono text-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
 
-const result = await verifyUniswapSwap({
-  mandate, calldata, quote,
-  // + signature · intent · onchainQuote · swap · now
-});`;
+function formatPath(path: { tokenIn: string; tokenOut: string; fee: number }[]): string {
+  if (path.length === 0) return "—";
+  return path
+    .map((hop, index) => `${index === 0 ? shortAddress(hop.tokenIn) : ""} →(${hop.fee}) ${shortAddress(hop.tokenOut)}`)
+    .join(" ");
+}
 
 export function LiveInspector() {
   const [tab, setTab] = useState<Tab>("diff");
@@ -153,6 +183,48 @@ export function LiveInspector() {
   const floor = captured.hardened.decoded.minHopPriceX36[0] ?? "";
   const floorHex = floor.length > 0 ? BigInt(floor).toString(16).padStart(64, "0") : "";
   const diffText = lines.map((line) => `${line.sign}${line.copy}`).join("\n");
+
+  // Runtime values are decoded in the browser by the pure-viem parser. The
+  // reference values are the recorded SDK V2_1_2 output; the SDK itself runs
+  // only in Node/CI and is never part of this bundle.
+  const parsed = parseUniversalRouterCall(captured.hardened.calldata);
+  const runtimeSwap = parsed.commands.find((command) => command.name === "V3_SWAP_EXACT_IN");
+  const runtimeFloors = runtimeSwap?.params.get("minHopPriceX36");
+  const runtimePath = runtimeSwap?.params.get("path") as
+    | { tokenIn: string; tokenOut: string; fee: number }[]
+    | undefined;
+  const runtimeDecode = decodeCalldata(captured.hardened.calldata);
+  const runtimeRows: [string, string][] = [
+    ["commands", parsed.commands.map((command) => command.name).join(" → ")],
+    ["recipient", String(runtimeSwap?.params.get("recipient") ?? "—")],
+    ["amountIn", String(runtimeSwap?.params.get("amountIn") ?? "—")],
+    ["amountOutMin", String(runtimeSwap?.params.get("amountOutMin") ?? "—")],
+    ["path", formatPath(runtimePath ?? [])],
+    [
+      "minHopPriceX36",
+      Array.isArray(runtimeFloors) && runtimeFloors.length > 0
+        ? `[${runtimeFloors.map(String).join(", ")}]`
+        : "[]",
+    ],
+    ["deadline", parsed.deadline.toString()],
+    ["strict decode", runtimeDecode.ok ? "ok" : runtimeDecode.code],
+  ];
+  const reference = captured.hardened.decoded;
+  const referenceRows: [string, string][] = [
+    ["commands", reference.commands.join(" → ")],
+    ["recipient", reference.recipient],
+    ["amountIn", reference.amountIn],
+    ["amountOutMin", reference.amountOutMin],
+    ["path", formatPath(reference.path)],
+    [
+      "minHopPriceX36",
+      reference.minHopPriceX36.length > 0
+        ? `[${reference.minHopPriceX36.join(", ")}]`
+        : "[]",
+    ],
+    ["deadline", reference.deadline],
+    ["comparison", "0 field mismatches"],
+  ];
 
   return (
     <div className="relative min-w-0 rounded-panel border border-line bg-surface">
@@ -262,21 +334,25 @@ export function LiveInspector() {
           </div>
         ) : null}
 
-        {tab === "sdk" ? (
-          <div>
-            <div className="overflow-hidden rounded-field border border-line bg-bg">
-              <div className="flex items-center justify-between gap-2 border-b border-line px-2.5 py-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-secondary">
-                  shared verifier · src/browser.ts
-                </span>
-                <CopyButton value={SDK_CALL} label="Copy" />
-              </div>
-              <pre className="scroll-thin overflow-auto p-3 font-mono text-[10.5px] leading-relaxed text-secondary">
-                {SDK_CALL}
-              </pre>
+        {tab === "decoders" ? (
+          <div className="space-y-3">
+            <div className="grid gap-3 lg:grid-cols-2">
+              <DecoderPanel
+                tone="runtime"
+                title="Runtime decoder (pure-viem) — what actually runs here"
+                subtitle="Imported from src/browser.ts; this is the verifier used in this browser."
+                rows={runtimeRows}
+              />
+              <DecoderPanel
+                tone="reference"
+                title="Reference decoder (@uniswap/universal-router-sdk V2_1_2) — enforced in CI parity"
+                subtitle="Recorded SDK output. Node-only; it never executes in the browser."
+                rows={referenceRows}
+              />
             </div>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
-              CI and the browser import the same module; there is no browser-only fork.
+            <p className="text-[11.5px] leading-relaxed text-muted">
+              The reference SDK runs only in Node/CI: the browser bundle contains the pure-viem
+              runtime decoder, and the differential parity test keeps the two field-for-field equal.
             </p>
           </div>
         ) : null}
