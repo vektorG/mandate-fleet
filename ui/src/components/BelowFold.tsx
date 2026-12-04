@@ -105,7 +105,7 @@ function SectionHead({ title, aside }: { title: string; aside: string }) {
 
 export function BelowFold() {
   return (
-    <div className="mt-12 space-y-12 border-t border-line pt-10">
+    <div className="mt-16 space-y-16 border-t border-line pt-10">
       <section>
         <SectionHead title="Architecture" aside="One verifier, two runtimes" />
         <div className="grid md:grid-cols-5 md:divide-x md:divide-line">
@@ -137,7 +137,7 @@ export function BelowFold() {
               >
                 <span
                   className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                    item.state === "shipped" ? "bg-accent" : "bg-warn"
+                    item.state === "shipped" ? "bg-accent" : "bg-muted"
                   }`}
                 />
                 <div className="min-w-0 flex-1">
@@ -145,7 +145,7 @@ export function BelowFold() {
                     <h3 className="text-[13px] font-medium text-primary">{item.title}</h3>
                     <span
                       className={`text-[12px] ${
-                        item.state === "shipped" ? "text-accent" : "text-warn"
+                        item.state === "shipped" ? "text-accent" : "text-secondary"
                       }`}
                     >
                       {item.state === "shipped" ? "Shipped" : "Next"}

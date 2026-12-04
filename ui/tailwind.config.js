@@ -13,20 +13,20 @@ export default {
         primary: "#E4E4E7",
         secondary: "#A1A1AA",
         muted: "#71717A",
-        // One brand accent: teal
+        // One brand accent: teal. Passed/allow use the same hue family.
         accent: "#2DD4BF",
+        passed: "#5EEAD4",
         // Semantic state colours (functional, not accents)
         idle: "#71717A",
-        active: "#60A5FA",
-        passed: "#4ADE80",
+        active: "#2DD4BF",
         blocked: "#F87171",
-        warning: "#FBBF24",
+        warning: "#A1A1AA",
         // Legacy aliases retained so existing utility names keep working.
         ink: "#0A0A0B",
         panel: "#131316",
         raised: "#1A1A1E",
         danger: "#F87171",
-        warn: "#FBBF24",
+        warn: "#A1A1AA",
       },
       fontFamily: {
         sans: ["Geist", "Inter", "system-ui", "sans-serif"],

@@ -45,11 +45,11 @@ export function DiffTable({
         <div
           key={row.field}
           className={`diff-row grid grid-cols-[112px_minmax(0,1fr)_minmax(0,1fr)] items-start gap-2 border-b border-line px-3 py-2 text-[11px] last:border-0 ${
-            row.changed ? "bg-warn/[0.06]" : ""
+            row.changed ? "bg-accent/[0.06]" : ""
           }`}
           style={animate ? { animationDelay: `${index * 60}ms` } : undefined}
         >
-          <span className={`min-w-0 ${row.changed ? "text-warn" : "text-secondary"}`}>{row.field}</span>
+          <span className={`min-w-0 ${row.changed ? "text-accent" : "text-secondary"}`}>{row.field}</span>
           <span className="min-w-0 truncate font-mono text-muted" title={row.before}>
             {row.before}
           </span>

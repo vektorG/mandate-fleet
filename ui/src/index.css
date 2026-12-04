@@ -87,23 +87,6 @@ h4 {
   }
 }
 
-@keyframes token-travel {
-  0% {
-    left: 0%;
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
-    opacity: 0;
-  }
-}
-
 @keyframes dot-pulse {
   0%,
   100% {
@@ -153,13 +136,14 @@ h4 {
 
 .pipeline-token {
   position: absolute;
-  top: 0;
+  left: 0;
   width: 8px;
   height: 8px;
   border-radius: 9999px;
   background: var(--accent);
   box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.12);
-  animation: token-travel 500ms ease-in-out infinite;
+  transition: transform 500ms ease-in-out;
+  will-change: transform;
 }
 
 .dot-live {
@@ -184,6 +168,6 @@ h4 {
     animation-delay: 0ms !important;
   }
   .pipeline-token {
-    display: none;
+    transition-duration: 0.001ms !important;
   }
 }

@@ -113,7 +113,7 @@ function CallCard({ payload, title }: { payload: Payload; title: string }) {
         <div className="min-w-0 px-4 py-3.5">
           <p className="text-[12px] text-secondary">Chain call</p>
           <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] text-primary">
-            <Check size={13} strokeWidth={2} className="text-active" />
+            <Check size={13} strokeWidth={2} className="text-passed" />
             {payload.chainCall}
           </p>
           <p className="mt-0.5 text-[12px] text-muted">eth_call simulation</p>
@@ -173,6 +173,113 @@ function CallCard({ payload, title }: { payload: Payload; title: string }) {
         )}
       </div>
     </article>
+  );
+}
+
+function LiveWidget({
+  run,
+  running,
+  activeStep,
+  onRunValid,
+  onRunAttack,
+}: {
+  run: RunState | null;
+  running: boolean;
+  activeStep: number;
+  onRunValid: () => void;
+  onRunAttack: (attack: Attack) => void;
+}) {
+  const result = run?.result;
+  const selection = run?.selection ?? { kind: "hardened" as const };
+  const attack =
+    selection.kind === "attack"
+      ? captured.attacks.find((item) => item.id === selection.id)
+      : undefined;
+  const sourceLabel = attack
+    ? `Attack · ${attack.label}`
+    : selection.kind === "raw"
+      ? "Raw API payload"
+      : "Hardened payload";
+  const quick = captured.attacks.slice(0, 3);
+
+  return (
+    <div className="min-w-0 rounded-panel border border-line bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[12px] text-secondary">Live verifier</p>
+        <Prov kind="SIMULATED" meta="identical backend module" />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[12px] text-muted">{sourceLabel}</p>
+          <p
+            className={`mt-1.5 inline-flex items-center gap-2 text-[22px] font-semibold leading-none ${
+              result === undefined
+                ? "text-muted"
+                : result.ok
+                  ? "text-passed"
+                  : "text-blocked"
+            }`}
+          >
+            {result === undefined ? null : result.ok ? (
+              <ShieldCheck size={18} strokeWidth={1.75} />
+            ) : (
+              <ShieldAlert size={18} strokeWidth={1.75} />
+            )}
+            {result === undefined ? "—" : verdictLabel(result)}
+          </p>
+          {result !== undefined && !result.ok ? (
+            <p className="mt-1.5 truncate font-mono text-[10px] text-blocked" title={result.details}>
+              {result.details}
+            </p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={onRunValid}
+          disabled={running}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent/15 disabled:opacity-50"
+        >
+          <Play size={11} strokeWidth={1.75} />
+          Run valid
+        </button>
+      </div>
+
+      <div className="mt-4 border-t border-line pt-4">
+        <Pipeline running={running} activeIndex={activeStep} trace={result?.trace} compact />
+      </div>
+
+      <div className="mt-4 border-t border-line pt-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-[12px] text-secondary">Quick attacks</p>
+          <p className="text-[11px] text-muted">One click, one violation</p>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          {quick.map((item) => {
+            const active = selection.kind === "attack" && selection.id === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onRunAttack(item)}
+                disabled={running}
+                title={`${item.label} · ${item.expected}`}
+                className={`min-w-0 rounded-control border px-2 py-1.5 text-left transition-colors disabled:opacity-50 ${
+                  active
+                    ? "border-blocked/50 bg-blocked/10"
+                    : "border-line bg-surface-2 hover:border-blocked/35 hover:bg-blocked/[0.06]"
+                }`}
+              >
+                <span className="block truncate text-[11px] text-primary">{item.label}</span>
+                <span className="mt-0.5 block truncate font-mono text-[9px] text-muted">
+                  {item.expected}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -258,7 +365,7 @@ function VerdictPanel({
               )}
               {attack ? (
                 <span className="text-[12px] text-secondary">
-                  expected <span className="font-mono text-warn">{attack.expected}</span>
+                  expected <span className="font-mono text-secondary">{attack.expected}</span>
                 </span>
               ) : null}
             </div>
@@ -313,7 +420,7 @@ function VerdictPanel({
             <p className="text-[12.5px] text-primary">Attack console</p>
             <p className="text-[12px] text-muted">One click, one violation</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {captured.attacks.map((item) => {
               const active = selection.kind === "attack" && selection.id === item.id;
               return (
@@ -361,11 +468,14 @@ export function Guardrail() {
       clearStepTimer();
       setRunning(true);
       setActiveStep(0);
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const stepMs = reduceMotion ? 40 : 500;
+      const travelMs = reduceMotion ? 320 : (PIPELINE_STEPS.length - 1) * stepMs + 500;
       let step = 0;
       stepTimer.current = window.setInterval(() => {
         step = Math.min(step + 1, PIPELINE_STEPS.length - 1);
         setActiveStep(step);
-      }, 90);
+      }, stepMs);
 
       const attack = selection.kind === "attack"
         ? captured.attacks.find((item) => item.id === selection.id)
@@ -385,7 +495,7 @@ export function Guardrail() {
             fields: nextFields,
             ...(apiQuoteAmountOut !== undefined ? { apiQuoteAmountOut } : {}),
           }),
-          delay(700),
+          delay(travelMs),
         ]);
         setRun({ selection, calldata: payload.calldata, decoded: payload.decoded, result, fields: nextFields });
         if (selection.kind === "raw") setRawResult(result);
@@ -446,33 +556,40 @@ export function Guardrail() {
   const floorAfter = captured.hardened.decoded.minHopPriceX36;
 
   return (
-    <div className="space-y-8">
-      <section className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end">
+    <div className="space-y-16">
+      <section className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
         <div className="min-w-0">
           <p className="text-[13px] text-secondary">Pre-sign verification on Sepolia</p>
-          <h1 className="mt-3 max-w-[19ch] text-[31px] font-semibold leading-[1.12] tracking-[-0.02em] text-primary sm:text-[40px]">
+          <h1 className="mt-3 max-w-[30ch] text-[30px] font-semibold leading-[1.1] tracking-[-0.02em] text-primary sm:text-[38px]">
             The payload the chain accepts is not the one you signed.
           </h1>
           <p className="mt-4 max-w-xl text-[14px] leading-relaxed text-secondary">
             Universal Router 2.1.2 has an <span className="text-primary">amountOutMin</span> safety
-            net, but no per-hop price floor. MandateFleet adds the missing field, then verifies the
-            exact calldata the agent will send — with the same TypeScript module that runs in CI.
+            net but no per-hop price floor, so MandateFleet adds the missing field and verifies the
+            exact calldata before the agent sends it.
           </p>
+          <div className="mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-panel border border-line bg-line">
+            {[
+              { label: "checks", value: "8" },
+              { label: "attacks blocked", value: "9/9" },
+              { label: "signing calls", value: "0" },
+            ].map((stat) => (
+              <div key={stat.label} className="min-w-0 bg-surface px-3 py-4">
+                <p className="text-[26px] font-semibold leading-none tracking-tight text-primary">
+                  {stat.value}
+                </p>
+                <p className="mt-1.5 text-[12px] leading-snug text-secondary">{stat.label}</p>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-panel border border-line bg-line">
-          {[
-            { label: "checks", value: "8" },
-            { label: "attacks blocked", value: "9/9" },
-            { label: "signing calls", value: "0" },
-          ].map((stat) => (
-            <div key={stat.label} className="min-w-0 bg-surface px-3 py-4">
-              <p className="text-[26px] font-semibold leading-none tracking-tight text-primary">
-                {stat.value}
-              </p>
-              <p className="mt-1.5 text-[12px] leading-snug text-secondary">{stat.label}</p>
-            </div>
-          ))}
-        </div>
+        <LiveWidget
+          run={run}
+          running={running}
+          activeStep={activeStep}
+          onRunValid={() => void execute({ kind: "hardened" }, fields)}
+          onRunAttack={runAttack}
+        />
       </section>
 
       <section className="grid gap-4 md:grid-cols-2">
@@ -492,7 +609,7 @@ export function Guardrail() {
         />
       </section>
 
-      <section className="rounded-panel border border-line bg-surface px-5 py-4">
+      <section className="border-t border-line pt-6">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <p className="text-[13px] font-medium text-primary">One-field diff</p>
           <span className="font-mono text-[11px] text-secondary">
@@ -517,7 +634,7 @@ export function Guardrail() {
         </div>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_344px]">
+      <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <VerdictPanel
           run={run}
           running={running}
@@ -527,38 +644,36 @@ export function Guardrail() {
           onSelect={(selection) => void execute(selection, fields)}
         />
 
-        <div className="space-y-4">
-          <div className="rounded-panel border border-line bg-surface">
-            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5">
-              <h2 className="text-[14px] font-medium text-primary">Editable mandate</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setFields(DEFAULT_FIELDS);
-                  void execute({ kind: "hardened" }, DEFAULT_FIELDS);
-                }}
-                className="inline-flex items-center gap-1.5 text-[12px] text-secondary transition-colors hover:text-primary"
-              >
-                <RotateCcw size={11} strokeWidth={1.75} />
-                Reset
-              </button>
-            </div>
-            <div className="grid gap-2.5 p-4">
-              <Field label="maxAmountIn (USDC base)" value={fields.maxAmountIn} onChange={changed("maxAmountIn")} />
-              <Field label="minAmountOut (WETH wei)" value={fields.minAmountOut} onChange={changed("minAmountOut")} />
-              <Field label="recipient" value={fields.recipient} onChange={changed("recipient")} mono />
-              <Field label="tokenIn" value={fields.tokenIn} onChange={changed("tokenIn")} mono />
-              <Field label="tokenOut" value={fields.tokenOut} onChange={changed("tokenOut")} mono />
-              <Field label="fee tiers" value={fields.feeTiers} onChange={changed("feeTiers")} />
-              <Field label="deadline (unix)" value={fields.deadline} onChange={changed("deadline")} />
-              <div className="grid grid-cols-2 gap-2.5">
-                <Field label="daily cap" value={fields.dailyCap} onChange={changed("dailyCap")} />
-                <Field label="spent today" value={fields.spentToday} onChange={changed("spentToday")} />
-              </div>
+        <div className="min-w-0 rounded-panel border border-line bg-surface">
+          <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5">
+            <h2 className="text-[14px] font-medium text-primary">Editable mandate</h2>
+            <button
+              type="button"
+              onClick={() => {
+                setFields(DEFAULT_FIELDS);
+                void execute({ kind: "hardened" }, DEFAULT_FIELDS);
+              }}
+              className="inline-flex items-center gap-1.5 text-[12px] text-secondary transition-colors hover:text-primary"
+            >
+              <RotateCcw size={11} strokeWidth={1.75} />
+              Reset
+            </button>
+          </div>
+          <div className="grid gap-2.5 p-4">
+            <Field label="maxAmountIn (USDC base)" value={fields.maxAmountIn} onChange={changed("maxAmountIn")} />
+            <Field label="minAmountOut (WETH wei)" value={fields.minAmountOut} onChange={changed("minAmountOut")} />
+            <Field label="recipient" value={fields.recipient} onChange={changed("recipient")} mono />
+            <Field label="tokenIn" value={fields.tokenIn} onChange={changed("tokenIn")} mono />
+            <Field label="tokenOut" value={fields.tokenOut} onChange={changed("tokenOut")} mono />
+            <Field label="fee tiers" value={fields.feeTiers} onChange={changed("feeTiers")} />
+            <Field label="deadline (unix)" value={fields.deadline} onChange={changed("deadline")} />
+            <div className="grid grid-cols-2 gap-2.5">
+              <Field label="daily cap" value={fields.dailyCap} onChange={changed("dailyCap")} />
+              <Field label="spent today" value={fields.spentToday} onChange={changed("spentToday")} />
             </div>
           </div>
 
-          <div className="rounded-panel border border-line bg-surface p-4">
+          <div className="border-t border-line p-4">
             <h2 className="text-[13px] font-medium text-primary">No keys in the browser</h2>
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-secondary">
               This console imports the verifier only. It never asks for a private key, never signs,
@@ -582,7 +697,7 @@ export function Guardrail() {
       </section>
 
       {run !== null && run.selection.kind === "attack" ? (
-        <section className="grid gap-4 lg:grid-cols-2">
+        <section className="grid gap-6 lg:grid-cols-2">
           <div className="min-w-0">
             <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-[13px] font-medium text-primary">Payload diff</h2>
@@ -620,8 +735,10 @@ function Field({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         spellCheck={false}
-        className={`w-full min-w-0 rounded-field border border-line bg-surface-2 px-2.5 py-1.5 text-[12px] text-primary outline-none transition-colors focus:border-accent/50 ${
-          mono ? "font-mono" : ""
+        title={value}
+        autoComplete="off"
+        className={`w-full min-w-0 rounded-field border border-line bg-surface-2 px-2.5 py-1.5 text-primary outline-none transition-colors focus:border-accent/50 ${
+          mono ? "font-mono text-[10.5px]" : "text-[12px]"
         }`}
       />
     </label>

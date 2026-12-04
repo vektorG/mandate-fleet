@@ -365,7 +365,7 @@ export function Fleet() {
   }, [loadAll]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-16">
       <section className="flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
           <p className="text-[13px] text-secondary">ENS identity on Sepolia</p>
@@ -413,7 +413,7 @@ export function Fleet() {
         ))}
       </section>
 
-      <section className="rounded-panel border border-line bg-surface px-4 py-3.5">
+      <section className="border-t border-line pt-5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="text-[14px] font-medium text-primary">AgentRegistry</h2>
           <a
@@ -448,7 +448,7 @@ export function Fleet() {
 
       <PhasePanel />
 
-      <section className="grid overflow-hidden rounded-panel border border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-line">
+      <section className="grid border-t border-line pt-6 sm:grid-cols-3 sm:divide-x sm:divide-line">
         {ENSIPS.map((item) => (
           <div key={item.title} className="border-b border-line p-4 last:border-b-0 sm:border-b-0">
             <h2 className="text-[13px] font-medium text-primary">{item.title}</h2>

@@ -18,7 +18,7 @@ const RPC_LABEL = {
 const RPC_DOT = {
   up: "bg-accent dot-live",
   down: "bg-blocked",
-  checking: "bg-warn",
+  checking: "bg-muted",
 } as const;
 
 export function Header({
@@ -66,7 +66,7 @@ export function Header({
 
         <div className="ml-auto flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-            <span className="h-1.5 w-1.5 rounded-full bg-active" />
+            <span className="h-1.5 w-1.5 rounded-full bg-passed" />
             Sepolia 11155111
           </span>
           <span

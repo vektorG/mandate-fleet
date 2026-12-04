@@ -6,14 +6,14 @@ export type ProvKind = "LIVE" | "RECORDED" | "SIMULATED";
 
 const DOT: Record<ProvKind, string> = {
   LIVE: "bg-passed",
-  RECORDED: "bg-active",
+  RECORDED: "bg-secondary",
   SIMULATED: "border border-muted/70 bg-transparent",
 };
 
 const TEXT: Record<ProvKind, string> = {
   LIVE: "text-passed",
-  RECORDED: "text-active",
-  SIMULATED: "text-secondary",
+  RECORDED: "text-secondary",
+  SIMULATED: "text-muted",
 };
 
 const WORD: Record<ProvKind, string> = {

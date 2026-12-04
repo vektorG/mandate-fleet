@@ -135,7 +135,7 @@ export function Evidence() {
   const hardened = captured.hardened;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-16">
       <section className="flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
           <p className="text-[13px] text-secondary">Evidence on Sepolia</p>
@@ -184,7 +184,7 @@ export function Evidence() {
         />
       </section>
 
-      <section className="rounded-panel border border-line bg-surface p-4">
+      <section className="border-l-2 border-accent/60 py-1 pl-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[13px] font-medium text-primary">The raw payload was never broadcast</h2>
           <Prov kind="RECORDED" meta={raw.provenance} />
@@ -275,7 +275,7 @@ export function Evidence() {
             </div>
             <div className="flex justify-between gap-3 border-b border-line py-2">
               <span className="text-secondary">Added</span>
-              <span className="text-warn">+{formatUsdc(ledger.added)}</span>
+              <span className="text-primary">+{formatUsdc(ledger.added)}</span>
             </div>
             <div className="flex justify-between gap-3 border-b border-line py-2">
               <span className="text-secondary">Spent after</span>
@@ -373,11 +373,10 @@ export function Evidence() {
         </p>
       </section>
 
-      <section className="rounded-panel border border-line bg-surface px-4 py-4">
+      <section className="border-t border-line pt-6">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-[13px] font-medium text-primary">Provenance sources</h2>
-          <Prov kind="RECORDED" meta={captured.sources.ens} />
-          <Prov kind="RECORDED" meta={captured.sources.uniswap} />
+          <Prov kind="RECORDED" meta="data/*-evidence.json" />
         </div>
         <div className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {Object.entries(captured.sources).map(([key, source]) => (
@@ -390,7 +389,7 @@ export function Evidence() {
         <p className="mt-2 text-[11.5px] text-muted">captured.json generatedAt {captured.generatedAt}</p>
       </section>
 
-      <section className="rounded-panel border border-line bg-surface p-4">
+      <section className="border-t border-line pt-6">
         <h2 className="text-[13px] font-medium text-primary">Honest accounting</h2>
         <ul className="mt-2 space-y-2 text-[12.5px] leading-relaxed text-secondary">
           <li className="flex gap-2.5">
