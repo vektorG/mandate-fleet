@@ -78,3 +78,27 @@
 | `tests/uniswap/*.test.ts` | AI wrote the offline schema/client/quoter/commands/permit2/verifier tests using sanitized real fixtures. |
 | `data/uniswap-evidence.json` | AI generated from the live Stage A run; no API key or headers are stored. |
 | `specs/DECISIONS.md` | AI appended the STEP 0 schemas, `minHopPriceX36` source analysis, and the Stage A blocked verdict. |
+
+## PATCH #2b — calldata hardening + Stage B/C
+
+### Tools used
+
+- **OpenCode / DeepSeek V4.1 Flash** — hardening module, exact-floor verifier
+  fix, fee-tier revision, Stage B execution, offline attack runner, and evidence.
+- Human direction supplied PATCH #2b, the exact floor formula, the factory
+  requirement, and the Stage B/C acceptance criteria.
+
+### Per-file notes
+
+| File | AI contribution |
+| --- | --- |
+| `src/uniswap/harden.ts` | AI implemented the CATCH/HARDEN rebuild, exact single-hop floor, sequential multi-hop quote derivation, and field-level round-trip invariant. |
+| `src/core/calldata.ts` | AI changed the floor check to the exact per-hop ceiling and widened the fee allowlist to `[100, 3000]`. |
+| `src/uniswap/{verify,fallback}.ts` | AI updated the default fee allowlist; divergence uses the decoded route fee in the runner. |
+| `src/config.ts` | AI recorded the official Sepolia V3 Factory and both WETH/USDC pool addresses. |
+| `tests/uniswap/harden.test.ts` | AI added empty-to-non-empty, exact-floor, multi-hop, fail-closed, pass/block, and 1-wei rounding tests. |
+| `tests/uniswap/fee.test.ts` | AI added route-fee and `[100,3000]` allowlist tests. |
+| `scripts/task02-stage-b.ts` | AI implemented fresh quote/mandate, approvals, raw/hardened `eth_call`, hardened-only broadcast, balance/pool/ledger assertions. |
+| `scripts/task02-stage-c.ts` | AI implemented all nine offline attacks with exact-code assertions and no broadcast. |
+| `FEEDBACK.md` | AI wrote the Uniswap prize feedback using the required non-critical framing. |
+| `data/uniswap-evidence.json` | AI merged the raw/hardened calldata, diffs, simulations, tx hashes, pools, balances, ledger, and attack verdicts. |

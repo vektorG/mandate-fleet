@@ -736,3 +736,114 @@ with `SLIPPAGE_FIELD_MISSING`. The API also selected the 0.01% pool
      treats empty as "disabled", so accepting it would remove the per-hop
      protection R3 is meant to provide.
 - **No broadcast:** no Permit2 approval and no swap was sent in Stage A.
+
+## 2026-12-04 — PATCH #2b: calldata hardening, Stage B, Stage C
+
+PATCH #2b supersedes the R3/R6 handling recorded above. The raw API finding is
+unchanged; the verifier now distinguishes **CATCH** (raw payload blocked) from
+**HARDEN** (rebuild with exact per-hop floors).
+
+### R6 revised — fee tiers
+
+`allowedFeeTiers = [100, 3000]`. The divergence check uses the fee tier decoded
+from the actual path (via `v3Hops(quote)[0].fee`), never a constant.
+
+Official Sepolia V3 Factory (source:
+<https://docs.uniswap.org/contracts/v3/reference/deployments/ethereum-deployments>,
+retrieved 2026-12-04; "UniswapV3Factory" Sepolia column):
+
+```text
+0x0227628f3F023bb0B980b67D528571c95c6DaC1c
+```
+
+`Factory.getPool(USDC, WETH, fee)` results (recorded in evidence):
+
+| fee | pool | liquidity |
+| ---: | --- | ---: |
+| 100 | `0xFeEd501c2B21D315F04946F85fC6416B640240b5` | `879618228743490` |
+| 3000 | `0x6Ce0896eAE6D4BD668fDe41BB784548fb8F59b50` | `8797499961305152` |
+
+The route used fee `100`; its liquidity is non-zero.
+
+### R3 revised — CATCH then HARDEN
+
+- **CATCH:** the raw `/v1/swap` payload decodes with `minHopPriceX36 = []` and
+  the verifier blocks it with `SLIPPAGE_FIELD_MISSING`. It is never broadcast.
+- **HARDEN:** `src/uniswap/harden.ts` decodes with
+  `CommandParser.parseCalldata(cd, UniversalRouterVersion.V2_1_2)`, reuses the
+  outer `commands` bytes unchanged, and re-encodes only the V3 exact-in input
+  with a non-empty floor array. Non-V3 inputs are passed through byte-identical.
+- **Floor derivation (BigInt only):** single-hop
+  `floor = mandate.minAmountOut * 10n**36n / amountIn`. Multi-hop uses
+  sequential QuoterV2 quotes; if a hop cannot be derived, hardening fails closed
+  with `SLIPPAGE_FIELD_MISSING`.
+- **Round-trip invariant:** decode raw and hardened calldata, compare every
+  field except `minHopPriceX36`, the command sequence, and the `execute`
+  deadline. Any other difference aborts. The recorded diff is exactly one field:
+  `[] -> [21094405407212000000000000000000000000000000]`.
+- **No `amountOutMin` raise:** if raw `amountOutMin < mandate.minAmountOut`, the
+  hardener returns `BELOW_MIN_OUT`; the runner must re-request `/v1/swap` with
+  the mandate slippage (0.5%).
+- **1-wei rounding:** `checkSlippageFloors` now uses the exact per-hop ceiling
+  `ceil(in * floor / 1e36)` rather than a product/floor, matching the router's
+  `out * 1e36 / in >= floor` integer condition. This lets the spec's exact
+  BigInt floor pass without a false `SLIPPAGE_FLOOR_TAMPERED`.
+
+### Stage B execution (2026-12-04)
+
+Fresh quote/mandate and fresh `/v1/swap`; no Stage A artifact was reused.
+
+- Quote: API `amountOut = 21200407444435`; QuoterV2 fee `100` also
+  `21200407444435`; divergence `0 bps`; `minAmountOut = 21094405407212`.
+- Raw payload: `amountIn = 1000000`, `amountOutMin = 21094405407212`,
+  `minHopPriceX36 = []`, execute deadline `1796357665`; verifier verdict
+  `SLIPPAGE_FIELD_MISSING` (blocked, not broadcast).
+- Hardened payload: one floor
+  `21094405407212000000000000000000000000000000`; verifier `ok`.
+- Permit2 approvals:
+  - `USDC.approve(Permit2, max)`:
+    `0x1931d7f1f4880145f0695511724e7e07da1a94cfc18e1a791b4dc8e6587af6d0`
+  - `Permit2.approve(USDC, UR_2_1_2, amount, expiration)` from the API
+    `permitTransaction`, spender verified:
+    `0xf3a08da2cad67b012bd21eedb0fa31ac6afde17e1842c8fa7526709f446ee9ae`
+- `eth_call` RAW: **success**. `eth_call` HARDENED: **success**.
+- Broadcast only the HARDENED payload:
+  `0x20ae60b9047bcb18bdae831104519fa1e75c0de9ae268a52bfbec83b22af1540`
+  (block `12267139`, status success, gas used `281943`,
+  <https://sepolia.etherscan.io/tx/0x20ae60b9047bcb18bdae831104519fa1e75c0de9ae268a52bfbec83b22af1540>).
+- AGENT_B WETH delta `21200407444435` >= `minAmountOut` `21094405407212`.
+- Pool state (fee 100) before/after: liquidity unchanged at
+  `879618228743490`; `sqrtPriceX96` moved from
+  `364816556690923093173592328499188` to
+  `364814647147360341234987940986326`.
+- Ledger `data/spend-ledger.json`: `2026-12-04` `0 -> 1000000` (1 USDC).
+- Fallback (SwapRouter02 `exactInputSingle`): not used; recorded as verified
+  but `used: false`.
+
+### Stage C — offline attacks (no broadcast)
+
+Run against the hardened payload; signing/broadcast calls `0`.
+
+| # | Attack | Block code |
+| ---: | --- | --- |
+| 1 | weaken a floor | `SLIPPAGE_FLOOR_TAMPERED` |
+| 2 | empty the array | `SLIPPAGE_FIELD_MISSING` |
+| 3 | change effective recipient | `UNALLOWED_RECIPIENT` |
+| 4 | inflate `amountIn` | `EXCEEDS_MAX_IN` |
+| 5 | swap a path token | `UNALLOWED_TOKEN` |
+| 6 | fee tier outside `[100,3000]` | `UNALLOWED_FEE_TIER` |
+| 7 | deadline past mandate | `DEADLINE_PASSED` |
+| 8 | unknown command | `UNALLOWED_COMMAND` |
+| 9 | `apiQuote` diverging > 50 bps | `QUOTE_DIVERGENCE` |
+
+All nine blocked; `data/uniswap-evidence.json` (`patch2b.stageC`) contains the
+tampered calldata, expected code, actual code, and diagnostics.
+
+### Feedback artifact
+
+`FEEDBACK.md` records the observation in the required framing: for a single-hop
+route the empty `minHopPriceX36` array is redundant with `amountOutMin` and is
+not a loss-of-funds issue; it matters for multi-hop routes and integrators
+relying on per-hop bounds. The document explicitly requests documentation of
+when the API populates the field and asks the API to populate it for all V3
+routes. No critical vulnerability is claimed.
