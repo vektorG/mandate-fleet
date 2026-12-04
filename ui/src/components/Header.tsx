@@ -3,33 +3,24 @@ import { GITHUB_URL } from "../lib/captured";
 
 export type TabId = "guardrail" | "fleet" | "evidence";
 
+export type BlockState = { number: bigint | null; stale: boolean };
+
 const TABS: { id: TabId; label: string }[] = [
   { id: "guardrail", label: "Guardrail" },
   { id: "fleet", label: "Fleet" },
   { id: "evidence", label: "Evidence" },
 ];
 
-const RPC_LABEL = {
-  up: "RPC live",
-  down: "RPC offline",
-  checking: "RPC checking",
-} as const;
-
-const RPC_DOT = {
-  up: "bg-accent dot-live",
-  down: "bg-blocked",
-  checking: "bg-muted",
-} as const;
-
 export function Header({
   tab,
   onTab,
-  rpc,
+  block,
 }: {
   tab: TabId;
   onTab: (tab: TabId) => void;
-  rpc: "checking" | "up" | "down";
+  block: BlockState;
 }) {
+  const live = block.number !== null && !block.stale;
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg">
       <div className="mx-auto flex min-h-14 max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-1 px-5 sm:px-8">
@@ -65,22 +56,19 @@ export function Header({
         </nav>
 
         <div className="ml-auto flex items-center gap-4">
-          <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-            <span className="h-1.5 w-1.5 rounded-full bg-passed" />
-            Sepolia 11155111
-          </span>
           <span
             className="inline-flex items-center gap-1.5 text-[12px] text-secondary"
-            title={
-              rpc === "up"
-                ? "eth_chainId answered by the public RPC"
-                : rpc === "down"
-                  ? "Public RPC unreachable; recorded values still render"
-                  : "Probing public RPC"
-            }
+            title="Sepolia block height, read from the public RPC pool every 12 seconds"
           >
-            <span className={`h-1.5 w-1.5 rounded-full ${RPC_DOT[rpc]}`} />
-            {RPC_LABEL[rpc]}
+            <span className={`h-1.5 w-1.5 rounded-full ${live ? "bg-passed" : "bg-muted"}`} />
+            Sepolia 11155111
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
+            <span className="text-muted">block</span>
+            <span className="font-mono text-[11.5px] text-primary">
+              {block.number === null ? "—" : Number(block.number).toLocaleString("en-US")}
+            </span>
+            {block.stale ? <span className="text-muted">stale</span> : null}
           </span>
           <a
             href={GITHUB_URL}

@@ -119,23 +119,25 @@ const LINKS = [
 
 function SectionHead({ title, aside }: { title: string; aside: string }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
-      <h2 className="text-[14px] font-medium text-primary">{title}</h2>
-      <p className="text-[12px] text-secondary">{aside}</p>
+    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-4">
+      <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-primary sm:text-[30px]">
+        {title}
+      </h2>
+      <p className="text-[13px] text-secondary">{aside}</p>
     </div>
   );
 }
 
 export function BelowFold() {
   return (
-    <div className="mt-16 space-y-16 border-t border-line pt-10">
+    <div className="mt-24 space-y-24 border-t border-line pt-12">
       <section>
         <SectionHead title="Architecture" aside="One verifier, two runtimes" />
         <div className="grid md:grid-cols-5 md:divide-x md:divide-line">
           {ARCHITECTURE.map((item, index) => (
             <div
               key={item.title}
-              className={`min-w-0 py-4 md:px-4 ${
+              className={`min-w-0 py-5 md:px-4 ${
                 index === 0 ? "md:pl-0" : ""
               } border-b border-line last:border-b-0 md:border-b-0 ${
                 index === ARCHITECTURE.length - 1 ? "md:pr-0" : ""
@@ -149,7 +151,7 @@ export function BelowFold() {
         </div>
       </section>
 
-      <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-12">
+      <section className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-12">
         <div>
           <SectionHead title="Roadmap" aside="Shipped and next" />
           <div>
@@ -184,14 +186,12 @@ export function BelowFold() {
         <div>
           <SectionHead title="Solo builder" aside="One maintainer, three workstreams" />
           <div className="border-b border-line py-3">
-            <p className="text-[13px] font-medium text-primary">
-              Solo builder — kolit_vlom (GitHub: vektorG)
-            </p>
+            <p className="text-[13px] font-medium text-primary">kolit_vlom · GitHub vektorG</p>
             <p className="mt-0.5 text-[12px] leading-relaxed text-secondary">
               Independent build covering execution, verification, and the read-only console.
             </p>
           </div>
-          <p className="mt-3 text-[11px] uppercase tracking-[0.08em] text-muted">Workstreams</p>
+          <p className="mt-3 text-[12px] text-muted">Workstreams</p>
           <div>
             {WORKSTREAMS.map((item) => (
               <div key={item.role} className="border-b border-line py-3 last:border-b-0">
@@ -205,9 +205,14 @@ export function BelowFold() {
 
       <section>
         <SectionHead title="Limitations" aside="Known scope and constraints" />
-        <div className="grid gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
-          {LIMITATIONS.map((item) => (
-            <div key={item.title} className="min-w-0 bg-surface px-4 py-3.5">
+        <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+          {LIMITATIONS.map((item, index) => (
+            <div
+              key={item.title}
+              className={`min-w-0 border-t border-line py-5 pr-2 ${
+                index === LIMITATIONS.length - 1 ? "sm:col-span-2" : ""
+              }`}
+            >
               <h3 className="text-[13px] font-medium text-primary">{item.title}</h3>
               <p className="mt-1 text-[12px] leading-relaxed text-secondary">{item.body}</p>
             </div>

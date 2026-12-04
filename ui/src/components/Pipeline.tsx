@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, X, Minus } from "lucide-react";
+import { isStepHot } from "../lib/highlight";
+import { useHighlight } from "./Highlight";
 
 const STEPS = [
   { id: "mandate", label: "Mandate" },
@@ -57,6 +59,7 @@ export function Pipeline({
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
+  const { target, setTarget } = useHighlight();
 
   useEffect(() => {
     const node = rowRef.current;
@@ -104,8 +107,14 @@ export function Pipeline({
           {STEPS.map((step, index) => {
             const state = states[index] ?? "idle";
             const tone = NODE[state];
+            const hot = isStepHot(target, step.id);
             return (
-              <div key={step.id} className="relative flex min-w-0 flex-col items-center gap-1.5">
+              <div
+                key={step.id}
+                onMouseEnter={() => setTarget({ kind: "step", id: step.id })}
+                onMouseLeave={() => setTarget(null)}
+                className="relative flex min-w-0 flex-col items-center gap-1.5"
+              >
                 {index < STEPS.length - 1 ? (
                   <span className="absolute left-1/2 top-[18px] hidden h-px w-full bg-line md:block" aria-hidden>
                     <span
@@ -116,7 +125,9 @@ export function Pipeline({
                   </span>
                 ) : null}
                 <div
-                  className={`relative z-10 flex h-9 w-9 items-center justify-center rounded-full border text-[12px] transition-colors duration-200 ${tone.circle}`}
+                  className={`relative z-10 flex h-9 w-9 items-center justify-center rounded-full border text-[12px] transition-colors duration-200 ${tone.circle} ${
+                    hot ? "ring-2 ring-accent/50 ring-offset-2 ring-offset-surface" : ""
+                  }`}
                 >
                   {state === "passed" ? (
                     <Check size={14} strokeWidth={2} />
@@ -128,7 +139,7 @@ export function Pipeline({
                     <span>{index + 1}</span>
                   )}
                 </div>
-                <span className={`text-[11.5px] leading-none ${tone.label}`}>{step.label}</span>
+                <span className={`text-[11.5px] leading-none ${hot ? "text-accent" : tone.label}`}>{step.label}</span>
                 <span className={`text-[10px] leading-none ${tone.label} opacity-80`}>
                   {STATE_WORD[state]}
                 </span>

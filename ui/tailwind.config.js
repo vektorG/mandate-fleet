@@ -11,8 +11,8 @@ export default {
         line: "rgba(255, 255, 255, 0.08)",
         // Text hierarchy
         primary: "#E4E4E7",
-        secondary: "#A1A1AA",
-        muted: "#71717A",
+        secondary: "#A9A9B2",
+        muted: "#7D7D87",
         // One brand accent: teal. Passed/allow use the same hue family.
         accent: "#2DD4BF",
         passed: "#5EEAD4",

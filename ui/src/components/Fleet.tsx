@@ -133,7 +133,7 @@ function NameCard({
               title="All configured Sepolia RPCs failed; the recorded snapshot is shown"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
-              RECORDED — live RPC unavailable
+              Recorded — live RPC unavailable
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
@@ -248,7 +248,7 @@ function NameCard({
         <div className="border-t border-line bg-blocked/[0.06] px-4 py-3">
           <p className="break-words font-mono text-[11px] leading-relaxed text-blocked">{live?.error}</p>
           <p className="mt-1 text-[11px] text-muted">
-            All RPC fallbacks failed. The recorded snapshot is shown above with the RECORDED badge;
+            All RPC fallbacks failed. The recorded snapshot is shown above with the Recorded badge;
             nothing is relabelled as live.
           </p>
         </div>
@@ -385,14 +385,14 @@ export function Fleet() {
   }, [loadAll]);
 
   return (
-    <div className="space-y-16">
+    <div className="space-y-24">
       <section className="flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
           <p className="text-[13px] text-secondary">ENS identity on Sepolia</p>
-          <h1 className="mt-3 max-w-[24ch] text-[28px] font-semibold leading-tight tracking-[-0.02em] text-primary sm:text-[34px]">
+          <h1 className="mt-4 max-w-[22ch] text-[clamp(40px,5.6vw,60px)] font-semibold leading-[1.02] tracking-[-0.03em] text-primary">
             Two agents, one registry, live records.
           </h1>
-          <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-secondary">
+          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-secondary">
             Each name resolves through its own resolver. Every value on this tab is read from
             Sepolia each time you load or refresh — the recorded snapshot is only a fallback for
             offline inspection.

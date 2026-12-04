@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Header, type TabId } from "./components/Header";
+import { Header, type BlockState, type TabId } from "./components/Header";
 import { Guardrail } from "./components/Guardrail";
 import { Fleet } from "./components/Fleet";
 import { Evidence } from "./components/Evidence";
@@ -7,6 +7,7 @@ import { BelowFold } from "./components/BelowFold";
 import { publicClient } from "./lib/ens";
 
 const TABS: TabId[] = ["guardrail", "fleet", "evidence"];
+const BLOCK_INTERVAL_MS = 12_000;
 
 function initialTab(): TabId {
   const hash = window.location.hash.replace("#", "") as TabId;
@@ -15,20 +16,30 @@ function initialTab(): TabId {
 
 export function App() {
   const [tab, setTab] = useState<TabId>(initialTab);
-  const [rpc, setRpc] = useState<"checking" | "up" | "down">("checking");
+  const [block, setBlock] = useState<BlockState>({ number: null, stale: false });
 
   useEffect(() => {
     let cancelled = false;
-    publicClient
-      .getChainId()
-      .then((chainId) => {
-        if (!cancelled) setRpc(chainId === 11155111 ? "up" : "down");
-      })
-      .catch(() => {
-        if (!cancelled) setRpc("down");
-      });
+    let timer: number | undefined;
+
+    const poll = () => {
+      publicClient
+        .getBlockNumber()
+        .then((number) => {
+          if (!cancelled) setBlock({ number, stale: false });
+        })
+        .catch(() => {
+          if (!cancelled) setBlock((previous) => ({ ...previous, stale: true }));
+        })
+        .finally(() => {
+          if (!cancelled) timer = window.setTimeout(poll, BLOCK_INTERVAL_MS);
+        });
+    };
+
+    poll();
     return () => {
       cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, []);
 
@@ -40,24 +51,14 @@ export function App() {
 
   return (
     <div className="min-h-screen">
-      <Header tab={tab} onTab={changeTab} rpc={rpc} />
-      <main className="mx-auto w-full max-w-[1240px] px-5 pb-16 pt-8 sm:px-8">
-        <div className="relative mx-auto w-full max-w-[1160px]">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 hidden w-px border-l border-dashed border-white/[0.06] sm:block"
-          />
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 hidden w-px border-l border-dashed border-white/[0.06] sm:block"
-          />
-          <div key={tab} className="animate-fade-up">
-            {tab === "guardrail" ? <Guardrail /> : null}
-            {tab === "fleet" ? <Fleet /> : null}
-            {tab === "evidence" ? <Evidence /> : null}
-          </div>
-          <BelowFold />
+      <Header tab={tab} onTab={changeTab} block={block} />
+      <main className="mx-auto w-full max-w-[1240px] px-5 pb-16 pt-10 sm:px-8">
+        <div key={tab} className="animate-fade-up">
+          {tab === "guardrail" ? <Guardrail /> : null}
+          {tab === "fleet" ? <Fleet /> : null}
+          {tab === "evidence" ? <Evidence /> : null}
         </div>
+        <BelowFold />
       </main>
     </div>
   );

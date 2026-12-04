@@ -9,8 +9,8 @@
   --surface-2: #1a1a1e;
   --line: rgba(255, 255, 255, 0.08);
   --text-primary: #e4e4e7;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  --text-secondary: #a9a9b2;
+  --text-muted: #7d7d87;
   --accent: #2dd4bf;
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
@@ -29,6 +29,7 @@ body {
   background: var(--bg);
   color: var(--text-primary);
   font-family: Geist, Inter, system-ui, sans-serif;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -153,6 +154,45 @@ h4 {
 /* Diff rows: field-level highlight with a 60ms stagger (delay set inline). */
 .diff-row {
   animation: fade-up 120ms ease-out both;
+}
+
+/* Raw → hardened: the empty array is struck through, the floor types in. */
+@keyframes strike-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes type-line {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.strike-line {
+  position: relative;
+}
+
+.strike-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 1px;
+  width: 100%;
+  background: currentColor;
+  transform-origin: left;
+  animation: strike-line 200ms ease-out both;
+}
+
+.type-line {
+  animation: type-line 200ms steps(16, end) both;
 }
 
 /* Diagonal hatch: blocked / untrusted regions only. Kept below 7% alpha. */

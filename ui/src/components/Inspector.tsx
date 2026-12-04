@@ -108,7 +108,7 @@ function HexBlock({
           />
           <span className="truncate text-secondary">{label}</span>
           <span
-            className={`shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] ${
+            className={`shrink-0 font-mono text-[10px] ${
               blocked ? "text-blocked" : "text-accent"
             }`}
           >
@@ -117,7 +117,7 @@ function HexBlock({
         </span>
         <CopyButton value={value} label="Copy" />
       </div>
-      <div className="scroll-thin mt-1.5 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-field border border-line bg-bg p-2 font-mono text-[10.5px] leading-relaxed text-muted">
+      <div className="scroll-thin mt-1.5 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-field bg-bg p-2 font-mono text-[10.5px] leading-relaxed text-muted">
         {expanded ? (
           <>
             {before}
@@ -152,7 +152,7 @@ function DecoderPanel({
   tone: "runtime" | "reference";
 }) {
   return (
-    <div className="min-w-0 overflow-hidden rounded-field border border-line bg-bg">
+    <div className="min-w-0 overflow-hidden rounded-field bg-bg">
       <div className={`border-b border-line px-3 py-2 ${tone === "runtime" ? "bg-accent/[0.06]" : ""}`}>
         <p className="text-[12px] font-medium text-primary">{title}</p>
         <p className="mt-0.5 text-[11px] leading-relaxed text-secondary">{subtitle}</p>
@@ -276,9 +276,9 @@ export function LiveInspector() {
 
       <div className="p-4">
         {tab === "diff" ? (
-          <div className="overflow-hidden rounded-field border border-line bg-bg">
+          <div className="overflow-hidden rounded-field bg-bg">
             <div className="flex items-center justify-between gap-2 border-b border-line px-2.5 py-1.5">
-              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-secondary">
+              <span className="font-mono text-[10px] text-secondary">
                 raw → hardened
               </span>
               <CopyButton value={diffText} label="Copy" />

@@ -88,7 +88,7 @@ function Stat({
   mono?: boolean;
 }) {
   return (
-    <div className="min-w-0 bg-surface px-4 py-4">
+    <div className="min-w-0 py-5 pr-5">
       <p className="text-[12px] text-secondary">{label}</p>
       <p className={`mt-1.5 flex min-w-0 items-center gap-1.5 text-[16px] text-primary ${mono ? "font-mono text-[13px]" : "font-medium"}`}>
         <span className="min-w-0 break-all" title={title}>{value}</span>
@@ -147,14 +147,14 @@ export function Evidence() {
     Object.values(pools).some((pool) => pool.status === "error");
 
   return (
-    <div className="space-y-16">
+    <div className="space-y-24">
       <section className="flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
           <p className="text-[13px] text-secondary">Evidence on Sepolia</p>
-          <h1 className="mt-3 max-w-[24ch] text-[28px] font-semibold leading-tight tracking-[-0.02em] text-primary sm:text-[34px]">
+          <h1 className="mt-4 max-w-[22ch] text-[clamp(40px,5.6vw,60px)] font-semibold leading-[1.02] tracking-[-0.03em] text-primary">
             Every value has a source file and a transaction.
           </h1>
-          <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-secondary">
+          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-secondary">
             The console never invents a hash. Each row traces back to{" "}
             <span className="text-primary">data/ens-evidence.json</span> or{" "}
             <span className="text-primary">data/uniswap-evidence.json</span> through the generated{" "}
@@ -175,7 +175,7 @@ export function Evidence() {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-3">
+      <section className="grid grid-cols-1 border-t border-line sm:grid-cols-3 sm:divide-x sm:divide-line">
         <Stat
           label="Hardened swap"
           value={shortHash(hardened.txHash)}
@@ -220,7 +220,7 @@ export function Evidence() {
       </section>
 
       <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="overflow-hidden rounded-panel border border-line bg-surface">
+        <div className="overflow-hidden border-t border-line">
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5">
             <h2 className="text-[14px] font-medium text-primary">Swap receipt</h2>
             <Prov kind="RECORDED" meta={swap.provenance} />
@@ -270,7 +270,7 @@ export function Evidence() {
           </div>
         </div>
 
-        <div className="rounded-panel border border-line bg-surface">
+        <div className="border-t border-line">
           <div className="border-b border-line px-4 py-3.5">
             <h2 className="text-[14px] font-medium text-primary">Spend ledger entry</h2>
           </div>
@@ -304,7 +304,7 @@ export function Evidence() {
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-panel border border-line bg-surface">
+      <section className="overflow-hidden border-t border-line">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
           <div>
             <h2 className="text-[14px] font-medium text-primary">Pools</h2>
@@ -316,7 +316,7 @@ export function Evidence() {
               title="All configured Sepolia RPCs failed; the recorded liquidity snapshot is shown"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
-              RECORDED — live RPC unavailable
+              Recorded — live RPC unavailable
             </span>
           ) : (
             <Prov kind="LIVE" meta="public RPC fallback pool" />
@@ -383,7 +383,7 @@ export function Evidence() {
         </p>
       </section>
 
-      <section className="overflow-hidden rounded-panel border border-line bg-surface">
+      <section className="overflow-hidden border-t border-line">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
           <h2 className="text-[14px] font-medium text-primary">All recorded transactions</h2>
           <span className="text-[12px] text-muted">{allTransactions.length} rows</span>
