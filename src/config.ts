@@ -1,8 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-
-const requirePackage = createRequire(import.meta.url);
+/**
+ * Browser-safe configuration constants.
+ *
+ * R1 version assertions were intentionally moved to `config.node.ts`: this
+ * module is imported by the shared verifier, which must run unchanged in the
+ * browser bundle (no `node:fs`, `node:module`, or environment access).
+ */
 
 /**
  * Hard minimum versions (TASK-00 R1).
@@ -14,37 +16,6 @@ const requirePackage = createRequire(import.meta.url);
  */
 export const MIN_VIEM_VERSION = "2.35.0";
 export const MIN_UNIVERSAL_ROUTER_SDK_VERSION = "5.12.0";
-
-function readInstalledVersion(pkg: string): string {
-  // Some packages do not export "./package.json"; walk up from the resolved
-  // entry point until we find the matching package root.
-  let dir = dirname(requirePackage.resolve(pkg));
-  for (;;) {
-    const candidate = join(dir, "package.json");
-    if (existsSync(candidate)) {
-      const pkgJson = JSON.parse(readFileSync(candidate, "utf8")) as {
-        name?: unknown;
-        version?: unknown;
-      };
-      if (pkgJson.name === pkg) {
-        if (typeof pkgJson.version !== "string") {
-          throw new Error(`[MandateFleet] Unable to read installed version of ${pkg}`);
-        }
-        return pkgJson.version;
-      }
-    }
-    const parent = dirname(dir);
-    if (parent === dir) {
-      throw new Error(`[MandateFleet] Unable to locate package.json for ${pkg}`);
-    }
-    dir = parent;
-  }
-}
-
-export const VIEM_VERSION = readInstalledVersion("viem");
-export const UNIVERSAL_ROUTER_SDK_VERSION = readInstalledVersion(
-  "@uniswap/universal-router-sdk",
-);
 
 function versionParts(version: string): number[] {
   return version
@@ -69,26 +40,6 @@ export function compareVersions(a: string, b: string): number {
   }
   return 0;
 }
-
-function assertMinimum(pkg: string, installed: string, minimum: string): void {
-  if (compareVersions(installed, minimum) < 0) {
-    throw new Error(
-      `[MandateFleet] ${pkg} ${installed} is below the required minimum ${minimum}. ` +
-        `Install ${pkg}@>=${minimum} (TASK-00 R1). ` +
-        (pkg === "viem"
-          ? "Older viem targets the old ENS Universal Resolver and returns null on Sepolia."
-          : "Older universal-router-sdk silently drops minHopPriceX36 from UR 2.1.2 calldata."),
-    );
-  }
-}
-
-// R1: asserted at module load, before any core code can run.
-assertMinimum("viem", VIEM_VERSION, MIN_VIEM_VERSION);
-assertMinimum(
-  "@uniswap/universal-router-sdk",
-  UNIVERSAL_ROUTER_SDK_VERSION,
-  MIN_UNIVERSAL_ROUTER_SDK_VERSION,
-);
 
 // ---------------------------------------------------------------------------
 // Chain / deployment constants

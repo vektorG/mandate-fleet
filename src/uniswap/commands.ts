@@ -1,5 +1,10 @@
-import { decodeFunctionData, parseAbi, type Address, type Hex } from "viem";
-import { createRequire } from "node:module";
+import {
+  decodeAbiParameters,
+  decodeFunctionData,
+  parseAbi,
+  type Address,
+  type Hex,
+} from "viem";
 import type { ReasonCode } from "../types.js";
 import {
   ADDRESS_THIS,
@@ -8,12 +13,121 @@ import {
   resolveRecipient,
 } from "../core/calldata.js";
 
-const require = createRequire(import.meta.url);
-const sdk = require("@uniswap/universal-router-sdk") as typeof import("@uniswap/universal-router-sdk");
-
 const EXECUTE_ABI = parseAbi([
   "function execute(bytes commands, bytes[] inputs, uint256 deadline) payable",
 ]);
+
+/**
+ * Universal Router 2.1.2 command enum, mirrored locally so the decoder has no
+ * SDK / Node dependency and can run in the browser bundle.
+ * Source: @uniswap/universal-router-sdk `CommandType`.
+ */
+export const CommandType = {
+  V3_SWAP_EXACT_IN: 0x00,
+  V3_SWAP_EXACT_OUT: 0x01,
+  PERMIT2_TRANSFER_FROM: 0x02,
+  PERMIT2_PERMIT_BATCH: 0x03,
+  SWEEP: 0x04,
+  TRANSFER: 0x05,
+  PAY_PORTION: 0x06,
+  PAY_PORTION_FULL_PRECISION: 0x07,
+  V2_SWAP_EXACT_IN: 0x08,
+  V2_SWAP_EXACT_OUT: 0x09,
+  PERMIT2_PERMIT: 0x0a,
+  WRAP_ETH: 0x0b,
+  UNWRAP_WETH: 0x0c,
+  PERMIT2_TRANSFER_FROM_BATCH: 0x0d,
+  BALANCE_CHECK_ERC20: 0x0e,
+  V4_SWAP: 0x10,
+  V3_POSITION_MANAGER_PERMIT: 0x11,
+  V3_POSITION_MANAGER_CALL: 0x12,
+  V4_INITIALIZE_POOL: 0x13,
+  V4_POSITION_MANAGER_CALL: 0x14,
+  EXECUTE_SUB_PLAN: 0x21,
+  ACROSS_V4_DEPOSIT_V3: 0x40,
+} as const;
+
+const COMMAND_NAMES = new Map<number, string>(
+  Object.entries(CommandType).map(([name, value]) => [value, name]),
+);
+
+const V3_EXACT_IN_ABI = [
+  { type: "address" },
+  { type: "uint256" },
+  { type: "uint256" },
+  { type: "bytes" },
+  { type: "bool" },
+  { type: "uint256[]" },
+] as const;
+
+const THREE_FIELD_ABI = [
+  { type: "address" },
+  { type: "address" },
+  { type: "uint256" },
+] as const;
+
+const TWO_FIELD_ABI = [
+  { type: "address" },
+  { type: "uint256" },
+] as const;
+
+function decodePath(path: Hex): readonly { tokenIn: Address; tokenOut: Address; fee: number }[] {
+  const body = path.slice(2);
+  if (body.length < 40) throw new Error("V3 path is truncated");
+  const out: { tokenIn: Address; tokenOut: Address; fee: number }[] = [];
+  let tokenIn = `0x${body.slice(0, 40)}` as Address;
+  let loc = 40;
+  while (loc < body.length) {
+    if (body.length - loc < 46) throw new Error("V3 path hop is truncated");
+    const fee = Number.parseInt(body.slice(loc, loc + 6), 16);
+    const tokenOut = `0x${body.slice(loc + 6, loc + 46)}` as Address;
+    out.push({ tokenIn, tokenOut, fee });
+    tokenIn = tokenOut;
+    loc += 46;
+  }
+  if (out.length === 0) throw new Error("V3 path has no hops");
+  return out;
+}
+
+function commandParams(
+  name: string,
+  type: number,
+  input: Hex,
+): Map<string, unknown> {
+  const params = new Map<string, unknown>();
+
+  if (type === CommandType.V3_SWAP_EXACT_IN) {
+    const [recipient, amountIn, amountOutMin, rawPath, payerIsUser, floors] =
+      decodeAbiParameters(V3_EXACT_IN_ABI, input);
+    params.set("recipient", recipient);
+    params.set("amountIn", amountIn);
+    params.set("amountOutMin", amountOutMin);
+    params.set("path", decodePath(rawPath));
+    params.set("payerIsUser", payerIsUser);
+    params.set("minHopPriceX36", floors);
+    return params;
+  }
+
+  if (type === CommandType.SWEEP || type === CommandType.TRANSFER) {
+    const [token, recipient, amount] = decodeAbiParameters(THREE_FIELD_ABI, input);
+    params.set("token", token);
+    params.set("recipient", recipient);
+    params.set(type === CommandType.TRANSFER ? "value" : "amountMin", amount);
+    return params;
+  }
+
+  if (type === CommandType.UNWRAP_WETH || type === CommandType.WRAP_ETH) {
+    const [recipient, amount] = decodeAbiParameters(TWO_FIELD_ABI, input);
+    params.set("recipient", recipient);
+    params.set(type === CommandType.UNWRAP_WETH ? "amountMin" : "amount", amount);
+    return params;
+  }
+
+  // Unknown / non-allowlisted commands only need their name for the verdict;
+  // their inputs are not decoded. Callers reject them before field access.
+  void name;
+  return params;
+}
 
 /** R4 allowlist: exact-in V3 plus the settlement commands it may need. */
 export const ALLOWED_COMMANDS = [
@@ -60,14 +174,6 @@ export type CommandVerdict =
       recipients: EffectiveRecipient[];
     };
 
-function paramMap(command: {
-  params: readonly { name: string; value: unknown }[];
-}): Map<string, unknown> {
-  const map = new Map<string, unknown>();
-  for (const param of command.params) map.set(param.name, param.value);
-  return map;
-}
-
 function toBigInt(value: unknown, field: string): bigint {
   if (typeof value === "bigint") return value;
   if (typeof value === "number" && Number.isSafeInteger(value)) {
@@ -94,34 +200,27 @@ function isBigNumberLike(value: unknown): value is { toString(): string } {
  * R2: the SDK parser is always called with an explicit V2_1_2 version.
  */
 export function parseUniversalRouterCall(calldata: Hex): ParsedCall {
-  let deadline: bigint;
-  let commands: readonly {
-    commandName: string;
-    commandType: number;
-    params: readonly { name: string; value: unknown }[];
-  }[];
   try {
     const outer = decodeFunctionData({ abi: EXECUTE_ABI, data: calldata });
-    const [rawCommands, , rawDeadline] = outer.args as unknown as [
+    const [rawCommands, rawInputs, rawDeadline] = outer.args as unknown as [
       Hex,
       readonly Hex[],
       bigint,
     ];
-    deadline = rawDeadline;
-    const parsed = sdk.CommandParser.parseCalldata(
-      calldata,
-      sdk.UniversalRouterVersion.V2_1_2,
-    );
-    commands = parsed.commands;
-    return {
-      deadline,
-      commands: commands.map((command) => ({
-        name: command.commandName,
-        type: Number(command.commandType) & 0x7f,
-        params: paramMap(command),
-      })),
-      commandTypes: commandTypesOf(rawCommands),
-    };
+    const commandTypes = commandTypesOf(rawCommands);
+    const commands = commandTypes.map((commandType, index) => {
+      const type = commandType & 0x7f;
+      const name = COMMAND_NAMES.get(type) ?? `UNKNOWN_${type.toString(16)}`;
+      const input = rawInputs[index];
+      const values =
+        input === undefined ? new Map<string, unknown>() : commandParams(name, type, input);
+      return {
+        name,
+        type,
+        params: values as Map<string, unknown>,
+      };
+    });
+    return { deadline: rawDeadline, commands, commandTypes };
   } catch (error) {
     throw new Error(
       `Universal Router 2.1.2 parse failed: ${

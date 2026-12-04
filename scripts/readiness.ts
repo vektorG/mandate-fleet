@@ -20,7 +20,7 @@ import {
   USDC_DECIMALS,
   VIEM_VERSION,
   compareVersions,
-} from "../src/config.js";
+} from "../src/config.node.js";
 
 const EXPECTED_ENS = "0x2222222222222222222222222222222222222222";
 

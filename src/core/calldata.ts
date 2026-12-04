@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import {
   decodeAbiParameters,
   decodeFunctionData,
@@ -6,11 +5,6 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import type {
-  UniversalRouterCall,
-  UniversalRouterCommand,
-} from "@uniswap/universal-router-sdk";
-// Side-effect import: loads the R1 version guard before any SDK decode.
 import {
   UNIVERSAL_ROUTER_2_1_2,
   V3_FEE_TIERS,
@@ -20,12 +14,10 @@ import type {
   ReasonCode,
   SwapIntent,
 } from "../types.js";
-
-// The SDK ships an ESM build with extensionless relative imports, which Node's
-// ESM loader rejects. Its CommonJS build is complete, so load it through
-// createRequire while keeping full TypeScript types.
-const require = createRequire(import.meta.url);
-const sdk = require("@uniswap/universal-router-sdk") as typeof import("@uniswap/universal-router-sdk");
+import {
+  CommandType,
+  parseUniversalRouterCall,
+} from "../uniswap/commands.js";
 
 const EXECUTE_ABI = parseAbi([
   "function execute(bytes commands, bytes[] inputs, uint256 deadline) payable",
@@ -135,12 +127,10 @@ function toBigInt(value: unknown, field: string): bigint {
   throw new Error(`cannot convert ${field} to bigint`);
 }
 
-function paramMap(command: UniversalRouterCommand): Map<string, unknown> {
-  const map = new Map<string, unknown>();
-  for (const param of command.params) {
-    map.set(param.name, param.value);
-  }
-  return map;
+type ParsedCommand = ReturnType<typeof parseUniversalRouterCall>["commands"][number];
+
+function paramMap(command: ParsedCommand): Map<string, unknown> {
+  return command.params;
 }
 
 function commandTypesOf(commands: Hex): number[] {
@@ -151,7 +141,7 @@ function commandTypesOf(commands: Hex): number[] {
   return out;
 }
 
-function extractSwap(command: UniversalRouterCommand): DecodedSwap {
+function extractSwap(command: ParsedCommand): DecodedSwap {
   const params = paramMap(command);
   const recipient = params.get("recipient");
   if (typeof recipient !== "string") {
@@ -236,20 +226,16 @@ export function decodeCalldata(calldata: Hex): DecodeResult {
 
   const commandTypes = commandTypesOf(outer.commands);
 
-  let call: UniversalRouterCall;
+  let call: ReturnType<typeof parseUniversalRouterCall>;
   try {
-    // R2: explicit version argument, always.
-    call = sdk.CommandParser.parseCalldata(
-      calldata,
-      sdk.UniversalRouterVersion.V2_1_2,
-    );
+    // R2: the parsed command definitions always include minHopPriceX36 (UR 2.1.2).
+    call = parseUniversalRouterCall(calldata);
   } catch (error) {
-    // Distinguish "old 5-field V3 payload" from truly undecodable bytes. We do
-    // not re-run parseCalldata without a version; this is a diagnostic decode
-    // of the inner V3 tuple only.
+    // Distinguish "old 5-field V3 payload" from truly undecodable bytes. This
+    // is a diagnostic decode of the inner V3 tuple only.
     const v3Indexes = commandTypes
       .map((type, index) =>
-        type === sdk.CommandType.V3_SWAP_EXACT_IN ? index : -1,
+        type === CommandType.V3_SWAP_EXACT_IN ? index : -1,
       )
       .filter((index) => index >= 0);
 
@@ -288,16 +274,16 @@ export function decodeCalldata(calldata: Hex): DecodeResult {
   const transferCommands: DecodedTransferCommand[] = [];
   try {
     for (const command of call.commands) {
-      const type = Number(command.commandType) & 0x7f;
-      if (!ALLOWED_COMMAND_SET.has(command.commandName)) {
+      const type = command.type;
+      if (!ALLOWED_COMMAND_SET.has(command.name)) {
         return {
           ok: false,
           code: "UNALLOWED_COMMAND",
-          details: `command ${command.commandName} (type 0x${type.toString(16)}) is not allowlisted`,
+          details: `command ${command.name} (type 0x${type.toString(16)}) is not allowlisted`,
         };
       }
 
-      if (type === sdk.CommandType.V3_SWAP_EXACT_IN) {
+      if (type === CommandType.V3_SWAP_EXACT_IN) {
         const swap = extractSwap(command);
         if (
           swap.minHopPriceX36 === undefined ||
@@ -315,7 +301,7 @@ export function decodeCalldata(calldata: Hex): DecodeResult {
         continue;
       }
 
-      if (!TRANSFER_COMMANDS.has(command.commandName)) continue;
+      if (!TRANSFER_COMMANDS.has(command.name)) continue;
 
       const params = paramMap(command);
       const recipient = params.get("recipient");
@@ -323,26 +309,26 @@ export function decodeCalldata(calldata: Hex): DecodeResult {
         return {
           ok: false,
           code: "DECODE_FAILED",
-          details: `${command.commandName} missing recipient`,
+          details: `${command.name} missing recipient`,
         };
       }
       const rawAmount =
-        command.commandName === "TRANSFER"
+        command.name === "TRANSFER"
           ? params.get("value")
           : params.get("amountMin");
       const amount =
         rawAmount === undefined
           ? undefined
-          : toBigInt(rawAmount, `${command.commandName}.amount`);
+          : toBigInt(rawAmount, `${command.name}.amount`);
       if (amount === CONTRACT_BALANCE) {
         return {
           ok: false,
           code: "UNALLOWED_COMMAND",
-          details: `${command.commandName} uses the CONTRACT_BALANCE amount sentinel`,
+          details: `${command.name} uses the CONTRACT_BALANCE amount sentinel`,
         };
       }
       transferCommands.push({
-        command: command.commandName,
+        command: command.name,
         type,
         recipient: recipient as Address,
         ...(amount !== undefined ? { amount } : {}),

@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import {
   decodeFunctionData,
   encodeAbiParameters,
@@ -9,9 +8,6 @@ import {
 } from "viem";
 import type { Mandate, ReasonCode } from "../types.js";
 import { parseUniversalRouterCall } from "./commands.js";
-
-const require = createRequire(import.meta.url);
-const sdk = require("@uniswap/universal-router-sdk") as typeof import("@uniswap/universal-router-sdk");
 
 const EXECUTE_ABI = parseAbi([
   "function execute(bytes commands, bytes[] inputs, uint256 deadline) payable",
@@ -360,12 +356,9 @@ export async function hardenCalldata(
     };
   }
 
-  let parsed;
+  let parsed: ReturnType<typeof parseUniversalRouterCall>;
   try {
-    parsed = sdk.CommandParser.parseCalldata(
-      rawCalldata,
-      sdk.UniversalRouterVersion.V2_1_2,
-    );
+    parsed = parseUniversalRouterCall(rawCalldata);
   } catch (error) {
     return {
       ok: false,
@@ -389,17 +382,17 @@ export async function hardenCalldata(
       return {
         ok: false,
         code: "DECODE_FAILED",
-        details: `missing input for command[${i}] ${command.commandName}`,
+        details: `missing input for command[${i}] ${command.name}`,
         changedFields: [],
       };
     }
 
-    if (command.commandName !== "V3_SWAP_EXACT_IN") {
+    if (command.name !== "V3_SWAP_EXACT_IN") {
       newInputs.push(originalInput);
       continue;
     }
 
-    const params = new Map(command.params.map((item) => [item.name, item.value]));
+    const params = command.params;
     const recipient = params.get("recipient") as Address | undefined;
     const rawAmountIn = params.get("amountIn");
     const rawAmountOutMin = params.get("amountOutMin");
