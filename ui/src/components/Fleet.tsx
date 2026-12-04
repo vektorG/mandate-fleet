@@ -10,6 +10,7 @@ import { captured, type EnsName } from "../lib/captured";
 import { readLiveName, type LiveNameRead } from "../lib/ens";
 import { shortAddress, shortHash } from "../lib/format";
 import { CopyButton, Prov } from "./Provenance";
+import { Corners } from "./Drafting";
 
 type Status = "reading" | "live" | "error";
 
@@ -153,7 +154,7 @@ function NameCard({
         />
         <RecordRow
           label="agent-context"
-          value={text["agent-context"] !== undefined ? "ENSIP-12 text record" : status === "live" ? "missing" : "reading…"}
+          value={text["agent-context"] !== undefined ? "ENSIP-26 text record" : status === "live" ? "missing" : "reading…"}
         >
           {text["agent-context"] !== undefined ? (
             <details className="group mt-1">
@@ -242,7 +243,8 @@ function PhasePanel() {
   const a = captured.ens.phaseA;
   const b = captured.ens.phaseB;
   return (
-    <section className="overflow-hidden rounded-panel border border-line bg-surface">
+    <section className="relative rounded-panel border border-line bg-surface">
+      <Corners />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
         <div>
           <h2 className="text-[14px] font-medium text-primary">Role isolation · two live receipts</h2>
@@ -303,7 +305,7 @@ function PhasePanel() {
               block {b.revertTx.block} · {b.revertTx.status}
             </p>
           </div>
-          <p className="mt-3 break-all rounded-field border border-blocked/30 bg-blocked/[0.06] px-2.5 py-1.5 font-mono text-[10px] leading-relaxed text-blocked">
+          <p className="hatch-blocked mt-3 break-all rounded-field border border-blocked/30 bg-blocked/[0.06] px-2.5 py-1.5 font-mono text-[10px] leading-relaxed text-blocked">
             {b.revertError}
           </p>
           <p className="mt-2 text-[12px] text-secondary">

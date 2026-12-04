@@ -155,6 +155,15 @@ h4 {
   animation: fade-up 120ms ease-out both;
 }
 
+/* Diagonal hatch: blocked / untrusted regions only. Kept below 7% alpha. */
+.hatch-blocked {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(248, 113, 113, 0.06) 0 4px,
+    transparent 4px 10px
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

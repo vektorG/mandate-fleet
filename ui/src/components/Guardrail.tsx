@@ -16,6 +16,9 @@ import { shortHash } from "../lib/format";
 import { Pipeline, PIPELINE_STEPS } from "./Pipeline";
 import { DiffTable } from "./DiffTable";
 import { CopyButton, Prov } from "./Provenance";
+import { LiveInspector } from "./Inspector";
+import { Corners } from "./Drafting";
+import { diffDecoded } from "../lib/decodedDiff";
 
 type Selection = { kind: "raw" } | { kind: "hardened" } | { kind: "attack"; id: string };
 
@@ -138,7 +141,7 @@ function CallCard({ payload, title }: { payload: Payload; title: string }) {
         </div>
       </div>
 
-      <div className="px-4 py-3.5">
+      <div className={`px-4 py-3.5 ${blocked ? "hatch-blocked" : ""}`}>
         <div className="flex items-center justify-between gap-3">
           <p className="text-[12px] text-secondary">minHopPriceX36</p>
           <span className="text-[12px] text-muted">
@@ -176,108 +179,37 @@ function CallCard({ payload, title }: { payload: Payload; title: string }) {
   );
 }
 
-function LiveWidget({
-  run,
-  running,
-  activeStep,
-  onRunValid,
-  onRunAttack,
-}: {
-  run: RunState | null;
-  running: boolean;
-  activeStep: number;
-  onRunValid: () => void;
-  onRunAttack: (attack: Attack) => void;
-}) {
-  const result = run?.result;
-  const selection = run?.selection ?? { kind: "hardened" as const };
-  const attack =
-    selection.kind === "attack"
-      ? captured.attacks.find((item) => item.id === selection.id)
-      : undefined;
-  const sourceLabel = attack
-    ? `Attack · ${attack.label}`
-    : selection.kind === "raw"
-      ? "Raw API payload"
-      : "Hardened payload";
-  const quick = captured.attacks.slice(0, 3);
+function TamperedFieldDiff({ run, attack }: { run: RunState; attack: Attack }) {
+  const changed = diffDecoded(captured.hardened.decoded, run.decoded);
+  const first = changed[0];
+  const injected =
+    first !== undefined
+      ? `${first.field}: ${first.after.length > 0 ? first.after : "[]"}`
+      : attack.apiQuote !== undefined
+        ? `apiQuote.amountOut: ${attack.apiQuote.amountOut}`
+        : "calldata bytes";
+  const reason = run.result.ok ? "OK" : run.result.code;
 
   return (
-    <div className="min-w-0 rounded-panel border border-line bg-surface p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[12px] text-secondary">Live verifier</p>
-        <Prov kind="SIMULATED" meta="identical backend module" />
+    <div
+      aria-label="Tampered field diff"
+      className="mt-4 rounded-field border border-line bg-bg px-3 py-2 font-mono text-[11px] leading-relaxed"
+    >
+      <div className="flex gap-3">
+        <span className="w-16 shrink-0 text-muted">expected</span>
+        <span className="min-w-0 truncate text-secondary" title={attack.expected}>
+          {attack.expected}
+        </span>
       </div>
-
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-[12px] text-muted">{sourceLabel}</p>
-          <p
-            className={`mt-1.5 inline-flex items-center gap-2 text-[22px] font-semibold leading-none ${
-              result === undefined
-                ? "text-muted"
-                : result.ok
-                  ? "text-passed"
-                  : "text-blocked"
-            }`}
-          >
-            {result === undefined ? null : result.ok ? (
-              <ShieldCheck size={18} strokeWidth={1.75} />
-            ) : (
-              <ShieldAlert size={18} strokeWidth={1.75} />
-            )}
-            {result === undefined ? "—" : verdictLabel(result)}
-          </p>
-          {result !== undefined && !result.ok ? (
-            <p className="mt-1.5 truncate font-mono text-[10px] text-blocked" title={result.details}>
-              {result.details}
-            </p>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          onClick={onRunValid}
-          disabled={running}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent/15 disabled:opacity-50"
-        >
-          <Play size={11} strokeWidth={1.75} />
-          Run valid
-        </button>
+      <div className="flex gap-3">
+        <span className="w-16 shrink-0 text-muted">injected</span>
+        <span className="min-w-0 truncate text-blocked" title={injected}>
+          {injected}
+        </span>
       </div>
-
-      <div className="mt-4 border-t border-line pt-4">
-        <Pipeline running={running} activeIndex={activeStep} trace={result?.trace} compact />
-      </div>
-
-      <div className="mt-4 border-t border-line pt-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-[12px] text-secondary">Quick attacks</p>
-          <p className="text-[11px] text-muted">One click, one violation</p>
-        </div>
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
-          {quick.map((item) => {
-            const active = selection.kind === "attack" && selection.id === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onRunAttack(item)}
-                disabled={running}
-                title={`${item.label} · ${item.expected}`}
-                className={`min-w-0 rounded-control border px-2 py-1.5 text-left transition-colors disabled:opacity-50 ${
-                  active
-                    ? "border-blocked/50 bg-blocked/10"
-                    : "border-line bg-surface-2 hover:border-blocked/35 hover:bg-blocked/[0.06]"
-                }`}
-              >
-                <span className="block truncate text-[11px] text-primary">{item.label}</span>
-                <span className="mt-0.5 block truncate font-mono text-[9px] text-muted">
-                  {item.expected}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex gap-3">
+        <span className="w-16 shrink-0 text-muted">reason</span>
+        <span className={run.result.ok ? "text-passed" : "text-blocked"}>{reason}</span>
       </div>
     </div>
   );
@@ -312,7 +244,8 @@ function VerdictPanel({
       : "Hardened payload";
 
   return (
-    <div className="min-w-0 rounded-panel border border-line bg-surface">
+    <div className="relative min-w-0 rounded-panel border border-line bg-surface">
+      <Corners />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
         <div className="flex items-center gap-2.5">
           <h2 className="text-[14px] font-medium text-primary">Verifier run</h2>
@@ -393,6 +326,10 @@ function VerdictPanel({
         <div className="border-t border-line pt-5">
           <Pipeline running={running} activeIndex={activeStep} trace={result?.trace} />
         </div>
+
+        {attack !== undefined && run !== null ? (
+          <TamperedFieldDiff run={run} attack={attack} />
+        ) : null}
 
         <details className="group border-t border-line pt-4">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-[12.5px] text-secondary transition-colors hover:text-primary">
@@ -583,13 +520,7 @@ export function Guardrail() {
             ))}
           </div>
         </div>
-        <LiveWidget
-          run={run}
-          running={running}
-          activeStep={activeStep}
-          onRunValid={() => void execute({ kind: "hardened" }, fields)}
-          onRunAttack={runAttack}
-        />
+        <LiveInspector />
       </section>
 
       <section className="grid gap-4 md:grid-cols-2">

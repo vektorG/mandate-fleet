@@ -48,7 +48,7 @@ export function Prov({
   );
 }
 
-export function CopyButton({ value }: { value: string }) {
+export function CopyButton({ value, label }: { value: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -61,9 +61,14 @@ export function CopyButton({ value }: { value: string }) {
           window.setTimeout(() => setCopied(false), 1200);
         });
       }}
-      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-field text-muted transition-colors hover:text-primary"
+      className={
+        label === undefined
+          ? "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-field text-muted transition-colors hover:text-primary"
+          : "inline-flex h-6 shrink-0 items-center gap-1 rounded-field px-1.5 text-[11px] text-secondary transition-colors hover:text-primary"
+      }
     >
       {copied ? <Check size={11} strokeWidth={2} /> : <Copy size={11} strokeWidth={1.5} />}
+      {label === undefined ? null : <span>{copied ? "Copied" : label}</span>}
     </button>
   );
 }
