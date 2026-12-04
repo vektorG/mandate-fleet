@@ -919,7 +919,8 @@ weakened to obtain parity.
 - The old "SDK Call" inspector tab is replaced by **Decoders**, with separate panels:
   "Runtime decoder (pure-viem) — what actually runs here" and "Reference decoder
   (@uniswap/universal-router-sdk V2_1_2) — enforced in CI parity". The reference panel
-  is recorded Node/CI output and is never implied to execute in the browser.
+  shows recorded reference values that the Node/CI parity gate proves equal to the SDK;
+  the SDK is never implied to execute in the browser.
 - Sepolia reads use `fallback([publicnode, drpc, 1rpc])` with retries and backoff.
   If every provider fails, the UI shows an explicit `RECORDED — live RPC unavailable`
   badge and renders the recorded snapshot; recorded values are never labelled LIVE.

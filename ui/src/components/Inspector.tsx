@@ -185,8 +185,8 @@ export function LiveInspector() {
   const diffText = lines.map((line) => `${line.sign}${line.copy}`).join("\n");
 
   // Runtime values are decoded in the browser by the pure-viem parser. The
-  // reference values are the recorded SDK V2_1_2 output; the SDK itself runs
-  // only in Node/CI and is never part of this bundle.
+  // reference values are recorded fields that the Node/CI parity gate proves
+  // equal to the SDK V2_1_2 output; the SDK is never part of this bundle.
   const parsed = parseUniversalRouterCall(captured.hardened.calldata);
   const runtimeSwap = parsed.commands.find((command) => command.name === "V3_SWAP_EXACT_IN");
   const runtimeFloors = runtimeSwap?.params.get("minHopPriceX36");
@@ -346,7 +346,7 @@ export function LiveInspector() {
               <DecoderPanel
                 tone="reference"
                 title="Reference decoder (@uniswap/universal-router-sdk V2_1_2) — enforced in CI parity"
-                subtitle="Recorded SDK output. Node-only; it never executes in the browser."
+                subtitle="Recorded reference values; CI proves field-for-field equality with the SDK. Node-only; it never executes in the browser."
                 rows={referenceRows}
               />
             </div>
