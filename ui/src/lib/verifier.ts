@@ -65,9 +65,7 @@ export async function runVerifier(input: {
 }): Promise<UniswapVerifyResult> {
   const fields = input.fields;
   const mandate = buildMandate(fields);
-  const decodedAmountIn = BigInt(
-    "decoded" in input && input.calldata ? findAmountIn(input.calldata) : "0",
-  );
+  const decodedAmountIn = BigInt(findAmountIn(input.calldata));
   const apiQuote: Quote = {
     tokenIn: fields.tokenIn.trim() as Address,
     tokenOut: fields.tokenOut.trim() as Address,

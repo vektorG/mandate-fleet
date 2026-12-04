@@ -501,14 +501,15 @@ export function Guardrail() {
             The payload the chain accepts is not the one you signed.
           </h1>
           <p className="mt-4 max-w-xl text-[14px] leading-relaxed text-secondary">
-            Universal Router 2.1.2 has an <span className="text-primary">amountOutMin</span> safety
-            net but no per-hop price floor, so MandateFleet adds the missing field and verifies the
-            exact calldata before the agent sends it.
+            Universal Router 2.1.2 supports per-hop price floors. The Trading API returned them
+            empty — which disables that check on-chain. MandateFleet rebuilds that one field and
+            verifies the exact calldata before the agent signs.
           </p>
-          <div className="mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-panel border border-line bg-line">
+          <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-4">
             {[
               { label: "checks", value: "8" },
               { label: "attacks blocked", value: "9/9" },
+              { label: "parity comparisons · 0 mismatches", value: "264" },
               { label: "signing calls", value: "0" },
             ].map((stat) => (
               <div key={stat.label} className="min-w-0 bg-surface px-3 py-4">
@@ -563,6 +564,10 @@ export function Guardrail() {
             </code>
           </div>
         </div>
+        <p className="mt-3 max-w-3xl text-[12px] leading-relaxed text-muted">
+          On a single-hop route this floor is redundant with amountOutMin. It becomes load-bearing
+          on multi-hop routes. We enforce it uniformly and fail closed.
+        </p>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">

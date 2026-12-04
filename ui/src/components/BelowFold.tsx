@@ -19,7 +19,7 @@ const ARCHITECTURE = [
   {
     tag: "04",
     title: "Verify ×8",
-    body: "The same verifier module runs in the browser, CI, and the backend with a fail-closed trace.",
+    body: "The same verifier module runs in the browser, CI, and the backend with a fail-closed trace; CI also runs 264 differential comparisons vs the official SDK with 0 mismatches.",
   },
   {
     tag: "05",
@@ -37,12 +37,12 @@ const ROADMAP = [
   {
     state: "shipped",
     title: "ENS identity",
-    body: "ENSIP-25 / 28 / 31 records live on Sepolia; AgentRegistry ownerOf read back.",
+    body: "ENSIP-25 / 26 / 28 / 31 records live on Sepolia; AgentRegistry ownerOf read back.",
   },
   {
     state: "shipped",
     title: "Browser parity",
-    body: "The UI imports src/browser.ts; a parity test proves identical verdicts to the backend.",
+    body: "The UI imports src/browser.ts; 264 differential comparisons vs the official SDK (V2_1_2) pass with 0 mismatches.",
   },
   {
     state: "next",
@@ -56,7 +56,7 @@ const ROADMAP = [
   },
 ];
 
-const TEAM = [
+const WORKSTREAMS = [
   {
     role: "Agentic execution",
     body: "Universal Router calldata, Permit2 approvals, Sepolia evidence.",
@@ -68,6 +68,29 @@ const TEAM = [
   {
     role: "Interface and evidence",
     body: "Read-only console, live ENS reads, public deployment and build scan.",
+  },
+];
+
+const LIMITATIONS = [
+  {
+    title: "Testnet only",
+    body: "Sepolia (11155111); no mainnet funds.",
+  },
+  {
+    title: "Single-hop redundancy",
+    body: "minHopPriceX36 is redundant with amountOutMin on a 1-hop route; load-bearing on multi-hop.",
+  },
+  {
+    title: "Runtime decoder",
+    body: "Pure-viem. Official @uniswap/universal-router-sdk V2_1_2 is the CI differential parity reference (264 checks, 0 mismatches).",
+  },
+  {
+    title: "Draft ENSIPs",
+    body: "ENSIP-25/26/28/31 are draft standards; pinned specs with retrieval dates are in specs/DECISIONS.md.",
+  },
+  {
+    title: "Public RPC reads",
+    body: "Browser reads depend on public Sepolia RPCs (multi-provider fallback + explicit RECORDED — live RPC unavailable fallback badge).",
   },
 ];
 
@@ -159,15 +182,36 @@ export function BelowFold() {
         </div>
 
         <div>
-          <SectionHead title="Team" aside="Roles, not avatars" />
+          <SectionHead title="Solo builder" aside="One maintainer, three workstreams" />
+          <div className="border-b border-line py-3">
+            <p className="text-[13px] font-medium text-primary">
+              Solo builder — kolit_vlom (GitHub: vektorG)
+            </p>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-secondary">
+              Independent build covering execution, verification, and the read-only console.
+            </p>
+          </div>
+          <p className="mt-3 text-[11px] uppercase tracking-[0.08em] text-muted">Workstreams</p>
           <div>
-            {TEAM.map((member) => (
-              <div key={member.role} className="border-b border-line py-3 last:border-b-0">
-                <h3 className="text-[13px] font-medium text-primary">{member.role}</h3>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-secondary">{member.body}</p>
+            {WORKSTREAMS.map((item) => (
+              <div key={item.role} className="border-b border-line py-3 last:border-b-0">
+                <h3 className="text-[13px] font-medium text-primary">{item.role}</h3>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-secondary">{item.body}</p>
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section>
+        <SectionHead title="Limitations" aside="Known scope and constraints" />
+        <div className="grid gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+          {LIMITATIONS.map((item) => (
+            <div key={item.title} className="min-w-0 bg-surface px-4 py-3.5">
+              <h3 className="text-[13px] font-medium text-primary">{item.title}</h3>
+              <p className="mt-1 text-[12px] leading-relaxed text-secondary">{item.body}</p>
+            </div>
+          ))}
         </div>
       </section>
 

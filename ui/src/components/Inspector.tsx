@@ -161,7 +161,13 @@ function DecoderPanel({
         {rows.map(([label, value]) => (
           <div key={label} className="grid grid-cols-[112px_minmax(0,1fr)] gap-2 px-3 py-1.5 text-[11px]">
             <dt className="text-muted">{label}</dt>
-            <dd className="min-w-0 break-all font-mono text-primary">{value}</dd>
+            <dd
+              className={`min-w-0 font-mono text-primary ${
+                value.length > 44 ? "break-all" : "break-words"
+              }`}
+            >
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -336,7 +342,7 @@ export function LiveInspector() {
 
         {tab === "decoders" ? (
           <div className="space-y-3">
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="grid gap-3">
               <DecoderPanel
                 tone="runtime"
                 title="Runtime decoder (pure-viem) — what actually runs here"
