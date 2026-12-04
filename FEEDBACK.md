@@ -90,6 +90,13 @@ to / value / chain: UR 2.1.2 / 0 / 11155111
 The raw API payload is blocked by our verifier with
 `SLIPPAGE_FIELD_MISSING`, as intended (fail closed).
 
+The finding was confirmed independently with the official SDK decoder: our Node-only
+differential suite decodes the real captured response with
+`CommandParser.parseCalldata(calldata, UniversalRouterVersion.V2_1_2)` and with the
+pure-viem runtime decoder. Both return `minHopPriceX36 == []`, and the same suite
+compares the two decoders field-for-field over 24 mandatory corpus cases plus 240
+deterministic generated payloads (264 comparisons, 0 mismatches).
+
 ### Workaround used for the live swap
 
 We rebuilt the **same** command sequence (`V3_SWAP_EXACT_IN -> SWEEP`) and preserved

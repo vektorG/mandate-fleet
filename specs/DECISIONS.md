@@ -847,3 +847,82 @@ not a loss-of-funds issue; it matters for multi-hop routes and integrators
 relying on per-hop bounds. The document explicitly requests documentation of
 when the API populates the field and asks the API to populate it for all V3
 routes. No critical vulnerability is claimed.
+
+## 2026-12-04 — PATCH #3b: canonical decoder parity, honest labels, RPC fallback
+
+### Decoder ownership
+
+- **One runtime decoder.** The browser and backend use the same pure-viem Universal
+  Router parser in `src/uniswap/commands.ts` (`parseUniversalRouterCall`) and the same
+  strict decoder in `src/core/calldata.ts` (`decodeCalldata`). No SDK code executes in
+  the browser, and no browser-only decode fork exists.
+- **WHY.** Before this patch the SDK parser was the reference implementation but the
+  browser bundle could not carry it (ESM/CJS packaging and `node:module`/Buffer
+  dependencies). Keeping one pure-viem implementation for both runtimes guarantees
+  that the verdict the UI shows is produced by the exact code the backend and tests
+  exercise. The SDK remains the independent oracle, but only in Node/CI.
+- **Parity extension.** The pure parser now also decodes `V3_SWAP_EXACT_OUT`,
+  `V2_SWAP_EXACT_IN`, and `V2_SWAP_EXACT_OUT` (including the 2.1.1+ `minHopPriceX36`
+  array) so the differential corpus can cover commands the verifier deliberately does
+  not allowlist. The verifier allowlist is unchanged: only `V3_SWAP_EXACT_IN` plus
+  `SWEEP` / `TRANSFER` / `UNWRAP_WETH` can pass R4.
+
+### How R2 is satisfied now
+
+R2 previously relied on always calling the SDK parser with an explicit `V2_1_2`
+version. It is now enforced by a **CI differential parity gate**:
+`tests/decoder-parity.node.test.ts` imports
+`CommandParser.parseCalldata(calldata, UniversalRouterVersion.V2_1_2)` from
+`@uniswap/universal-router-sdk` via `createRequire` and compares it field-for-field
+against the pure-viem decoder. Any mismatch, or any success/failure disagreement,
+fails the suite and CI. The Node-only test is never imported by `ui/`, and
+`scripts/scan-ui-build.mjs` rejects the SDK package name in `ui/dist`.
+
+Compared fields: command list and order, command type, raw recipient, resolved
+effective recipient (including `MSG_SENDER` / `ADDRESS_THIS`), `amountIn`,
+`amountOutMin` (and exact-out `amountOut` / `amountInMax`), token path plus every
+fee tier, every `minHopPriceX36` value and array length, deadline, `value`, `to`,
+and `chainId`. The full decoded parameter map is also compared, so no extra field
+can drift silently.
+
+### Parity corpus (mandatory, 24 cases)
+
+1. Real captured raw `/v1/swap` API payload (`minHopPriceX36 == []`).
+2. Real captured hardened payload (non-empty floor array).
+3. All nine recorded tampered attack payloads.
+4. Synthetic V3 multi-hop paths with 2 hops and 3 hops.
+5. `V3_SWAP_EXACT_OUT`.
+6. `V2_SWAP_EXACT_IN` (carrying a 2.1.1 `minHopPriceX36` array) and
+   `V2_SWAP_EXACT_OUT`.
+7. Sentinel recipients `MSG_SENDER` (`0x…01`) and `ADDRESS_THIS` (`0x…02`).
+8. `CONTRACT_BALANCE` amount sentinel.
+9. `V3_SWAP_EXACT_IN` followed by `SWEEP` + `TRANSFER` + `UNWRAP_WETH`.
+10. Truncated envelope, garbage bytes, truncated V3 input: **both** decoders reject.
+11. Unknown command byte: **both** decoders reject.
+
+### Parity result
+
+```text
+parity corpus: 24 cases, 0 mismatches
+finding check: SDK minHopPriceX36=[] and runtime minHopPriceX36=[]
+parity fuzz:   240 payloads, 0 mismatches
+parity total:  264 comparisons, 0 mismatches
+```
+
+The deterministic fuzz generator uses a fixed LCG seed and emits valid V3 exact-in,
+V3 exact-out, V2 exact-in, V2 exact-out, and settlement-command payloads. Any success
+in either decoder where the other throws is a test failure; assertions were not
+weakened to obtain parity.
+
+### Honest UI labelling and RPC resilience
+
+- The old "SDK Call" inspector tab is replaced by **Decoders**, with separate panels:
+  "Runtime decoder (pure-viem) — what actually runs here" and "Reference decoder
+  (@uniswap/universal-router-sdk V2_1_2) — enforced in CI parity". The reference panel
+  is recorded Node/CI output and is never implied to execute in the browser.
+- Sepolia reads use `fallback([publicnode, drpc, 1rpc])` with retries and backoff.
+  If every provider fails, the UI shows an explicit `RECORDED — live RPC unavailable`
+  badge and renders the recorded snapshot; recorded values are never labelled LIVE.
+- Evidence rows are deduplicated by transaction hash, so the AgentRegistry entries
+  have a single source and stable key. Fleet `agentId` text no longer breaks
+  mid-token.
