@@ -232,8 +232,16 @@ async function main(): Promise<void> {
     provenance: txProvenance(ENS_PATH, ens.generatedAt, name.registrationTx.hash),
   }));
 
+  const agentTxKeys = new Set(
+    Object.keys(ens.transactions as Record<string, Json>).filter(
+      (key) => key.startsWith("deploy:AgentRegistry") || key.startsWith("registerAgent:"),
+    ),
+  );
   const transactions: Json[] = [];
   for (const [key, tx] of Object.entries(ens.transactions as Record<string, Json>)) {
+    // AgentRegistry rows have a single source below (`agentTxs`); keeping them
+    // out of the general list prevents duplicate Evidence rows.
+    if (agentTxKeys.has(key)) continue;
     transactions.push({
       key,
       kind: key.startsWith("register") ? "ENS registration" : "ENSv2",

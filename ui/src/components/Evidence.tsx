@@ -130,9 +130,21 @@ export function Evidence() {
 
   const swap = captured.swap;
   const ledger = captured.ledger;
-  const allTransactions = [...captured.transactions, ...captured.agentTxs];
   const raw = captured.raw;
   const hardened = captured.hardened;
+  // Deduplicate by hash so a transaction can never render twice even if the
+  // generated snapshot contains the same row in two groups.
+  const seenHashes = new Set<string>();
+  const allTransactions = [...captured.transactions, ...captured.agentTxs].filter(
+    (row) => {
+      if (seenHashes.has(row.hash)) return false;
+      seenHashes.add(row.hash);
+      return true;
+    },
+  );
+  const poolsUnavailable =
+    Object.keys(pools).length > 0 &&
+    Object.values(pools).some((pool) => pool.status === "error");
 
   return (
     <div className="space-y-16">
@@ -298,7 +310,17 @@ export function Evidence() {
             <h2 className="text-[14px] font-medium text-primary">Pools</h2>
             <p className="mt-0.5 text-[12px] text-secondary">Live liquidity() and recorded snapshot</p>
           </div>
-          <Prov kind="LIVE" meta="ethereum-sepolia-rpc.publicnode.com" />
+          {poolsUnavailable ? (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-field border border-line bg-bg px-2 py-1 text-[11px] text-secondary"
+              title="All configured Sepolia RPCs failed; the recorded liquidity snapshot is shown"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
+              RECORDED — live RPC unavailable
+            </span>
+          ) : (
+            <Prov kind="LIVE" meta="public RPC fallback pool" />
+          )}
         </div>
         <div className="hidden grid-cols-[minmax(0,1.5fr)_72px_minmax(0,1fr)_minmax(0,1fr)] gap-4 border-b border-line px-4 py-2 text-[12px] text-secondary sm:grid">
           <span>Pool</span>

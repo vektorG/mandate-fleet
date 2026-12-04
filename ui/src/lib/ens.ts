@@ -2,6 +2,7 @@ import {
   createPublicClient,
   decodeAbiParameters,
   encodeFunctionData,
+  fallback,
   http,
   parseAbi,
   type Address,
@@ -22,15 +23,28 @@ import {
 import { captured } from "./captured";
 
 /**
- * Read-only Sepolia client. No wallet, no signing, no broadcasting: the whole
- * console is an observer. Same public RPC that produced the evidence.
+ * Public Sepolia fallbacks. Judges may open the console from networks where a
+ * single RPC is blocked, so each call retries with backoff and then moves to
+ * the next provider. No wallet, signing, or broadcasting is involved.
  */
+export const RPC_URLS = [
+  "https://ethereum-sepolia-rpc.publicnode.com",
+  "https://sepolia.drpc.org",
+  "https://1rpc.io/sepolia",
+] as const;
+
 export const publicClient = createPublicClient({
   chain: sepolia,
-  transport: http("https://ethereum-sepolia-rpc.publicnode.com", {
-    timeout: 15_000,
-    retryCount: 2,
-  }),
+  transport: fallback(
+    RPC_URLS.map((url) =>
+      http(url, {
+        timeout: 12_000,
+        retryCount: 2,
+        retryDelay: 250,
+      }),
+    ),
+    { retryCount: 2, retryDelay: 250 },
+  ),
 });
 
 const resolverAbi = parseAbi([

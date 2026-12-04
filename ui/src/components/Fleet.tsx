@@ -88,8 +88,19 @@ function NameCard({
   refreshing: boolean;
 }) {
   const status: Status = live?.status ?? "reading";
-  const text = live?.text ?? {};
-  const data = live?.data ?? {};
+  const liveUnavailable = status === "error";
+  // On RPC failure show the recorded snapshot, but only behind an explicit
+  // RECORDED badge; recorded values are never presented as live.
+  const text = liveUnavailable ? recorded.records.text : live?.text ?? {};
+  const data = (liveUnavailable
+    ? recorded.records.data
+    : live?.data ?? {}) as Record<string, Hex>;
+  const resolvedAddress = live?.resolvedAddress ?? (liveUnavailable ? recorded.address : undefined);
+  const resolver = live?.resolver ?? (liveUnavailable ? recorded.resolver : undefined);
+  const decodedAgent =
+    live?.decoded.agentAddress ?? (liveUnavailable ? recorded.address : undefined);
+  const registryOwner =
+    live?.agentRegistryOwner ?? (liveUnavailable ? captured.ens.agentRegistry.owner : undefined);
   const registrationKey = Object.keys(recorded.records.text).find((key) =>
     key.startsWith("agent-registration["),
   );
@@ -115,11 +126,14 @@ function NameCard({
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           {status === "live" ? (
-            <Prov kind="LIVE" meta="ethereum-sepolia-rpc.publicnode.com" />
+            <Prov kind="LIVE" meta="public RPC fallback pool" />
           ) : status === "error" ? (
-            <span className="inline-flex items-center gap-1.5 text-[12px] text-blocked">
-              <span className="h-1.5 w-1.5 rounded-full bg-blocked" />
-              RPC error
+            <span
+              className="inline-flex items-center gap-1.5 rounded-field border border-line bg-bg px-2 py-1 text-[11px] text-secondary"
+              title="All configured Sepolia RPCs failed; the recorded snapshot is shown"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
+              RECORDED — live RPC unavailable
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
@@ -143,14 +157,14 @@ function NameCard({
         <RecordRow
           label="Address"
           mono
-          value={live?.resolvedAddress ?? "reading…"}
-          href={live?.resolvedAddress ? `https://sepolia.etherscan.io/address/${live.resolvedAddress}` : undefined}
+          value={resolvedAddress ?? (status === "reading" ? "reading…" : "—")}
+          href={resolvedAddress ? `https://sepolia.etherscan.io/address/${resolvedAddress}` : undefined}
         />
         <RecordRow
           label="Resolver"
           mono
-          value={live?.resolver ?? "reading…"}
-          href={live?.resolver ? `https://sepolia.etherscan.io/address/${live.resolver}` : undefined}
+          value={resolver ?? (status === "reading" ? "reading…" : "—")}
+          href={resolver ? `https://sepolia.etherscan.io/address/${resolver}` : undefined}
         />
         <RecordRow
           label="agent-context"
@@ -186,7 +200,7 @@ function NameCard({
           mono
           value={
             accountsKey !== undefined
-              ? live?.decoded.agentAddress ?? (data[accountsKey] ?? "reading…")
+              ? decodedAgent ?? (data[accountsKey] ?? "reading…")
               : "no key"
           }
         >
@@ -213,25 +227,29 @@ function NameCard({
           label="Registry owner"
           mono
           value={
-            live?.agentRegistryOwner !== undefined
-              ? `${live.agentRegistryOwner} · agentId ${recorded.name.includes("alpha") ? "1" : "2"}`
-              : live !== undefined && live.status === "error"
-                ? "unavailable"
-                : "reading…"
+            registryOwner ??
+            (status === "error" ? "unavailable" : "reading…")
           }
           href={
-            live?.agentRegistryOwner
-              ? `https://sepolia.etherscan.io/address/${live.agentRegistryOwner}`
+            registryOwner
+              ? `https://sepolia.etherscan.io/address/${registryOwner}`
               : undefined
           }
-        />
+        >
+          {registryOwner !== undefined ? (
+            <span className="ml-1.5 inline-block whitespace-nowrap text-secondary">
+              · agentId {recorded.name.includes("alpha") ? "1" : "2"}
+            </span>
+          ) : null}
+        </RecordRow>
       </div>
 
       {status === "error" ? (
         <div className="border-t border-line bg-blocked/[0.06] px-4 py-3">
           <p className="break-words font-mono text-[11px] leading-relaxed text-blocked">{live?.error}</p>
           <p className="mt-1 text-[11px] text-muted">
-            Recorded values remain visible in Evidence; nothing is relabelled as live.
+            All RPC fallbacks failed. The recorded snapshot is shown above with the RECORDED badge;
+            nothing is relabelled as live.
           </p>
         </div>
       ) : null}
