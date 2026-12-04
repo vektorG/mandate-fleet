@@ -35,25 +35,28 @@ export function DiffTable({
 }) {
   const rows = rowsOf(before, after);
   return (
-    <div className="overflow-hidden rounded-lg border border-line">
-      <div className="grid grid-cols-[130px_1fr_1fr] border-b border-line bg-raised px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-        <span>field</span>
-        <span>recorded</span>
-        <span>current</span>
+    <div className="overflow-hidden rounded-panel border border-line">
+      <div className="grid grid-cols-[112px_minmax(0,1fr)_minmax(0,1fr)] border-b border-line bg-surface-2 px-3 py-2 text-[12px] text-secondary">
+        <span>Field</span>
+        <span>Recorded</span>
+        <span>Offered</span>
       </div>
       {rows.map((row, index) => (
         <div
           key={row.field}
-          className={`diff-row grid grid-cols-[130px_1fr_1fr] items-start gap-2 border-b border-line px-3 py-2 font-mono text-[11px] last:border-0 ${
+          className={`diff-row grid grid-cols-[112px_minmax(0,1fr)_minmax(0,1fr)] items-start gap-2 border-b border-line px-3 py-2 text-[11px] last:border-0 ${
             row.changed ? "bg-warn/[0.06]" : ""
           }`}
           style={animate ? { animationDelay: `${index * 60}ms` } : undefined}
         >
-          <span className={row.changed ? "text-warn" : "text-muted"}>{row.field}</span>
-          <span className="truncate text-muted" title={row.before}>
+          <span className={`min-w-0 ${row.changed ? "text-warn" : "text-secondary"}`}>{row.field}</span>
+          <span className="min-w-0 truncate font-mono text-muted" title={row.before}>
             {row.before}
           </span>
-          <span className={`truncate ${row.changed ? "text-primary" : "text-muted"}`} title={row.after}>
+          <span
+            className={`min-w-0 truncate font-mono ${row.changed ? "text-primary" : "text-muted"}`}
+            title={row.after}
+          >
             {row.after}
           </span>
         </div>

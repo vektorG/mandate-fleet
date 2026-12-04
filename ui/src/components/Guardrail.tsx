@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowRight,
   Ban,
   Check,
-  CircleSlash,
+  ChevronDown,
   ExternalLink,
   Play,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  Terminal,
-  Timer,
-  Zap,
 } from "lucide-react";
 import type { UniswapVerifyResult } from "../../../src/browser";
 import { captured, type Attack, type Payload } from "../lib/captured";
@@ -19,7 +15,7 @@ import { DEFAULT_FIELDS, runVerifier, type EditableFields } from "../lib/verifie
 import { shortHash } from "../lib/format";
 import { Pipeline, PIPELINE_STEPS } from "./Pipeline";
 import { DiffTable } from "./DiffTable";
-import { CopyButton, Prov, SourceLine } from "./Provenance";
+import { CopyButton, Prov } from "./Provenance";
 
 type Selection = { kind: "raw" } | { kind: "hardened" } | { kind: "attack"; id: string };
 
@@ -56,37 +52,39 @@ function TracePanel({ result }: { result: UniswapVerifyResult }) {
       onMouseLeave={() => {
         pausedRef.current = false;
       }}
-      className="scroll-thin max-h-44 overflow-y-auto rounded-field border border-line bg-bg p-1"
+      className="scroll-thin mt-3 max-h-48 overflow-y-auto rounded-field border border-line bg-bg p-1.5"
     >
-      <div className="space-y-1">
+      <div className="space-y-0.5">
         {result.trace.map((event) => (
           <div
             key={`${event.step}-${event.ts}`}
-            className="trace-row flex items-start gap-2 rounded-field border border-transparent px-1 py-1 font-mono text-[10.5px] leading-relaxed transition-colors hover:border-line"
+            className="trace-row flex items-start gap-2.5 rounded-field px-2 py-1.5 text-[11.5px] transition-colors hover:bg-surface-2"
           >
-            <span className="mt-[1px] w-14 shrink-0 text-muted">{event.step}</span>
+            <span className="mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full" aria-hidden>
+              <span
+                className={`block h-1.5 w-1.5 rounded-full ${
+                  event.verdict === "pass"
+                    ? "bg-passed"
+                    : event.verdict === "fail"
+                      ? "bg-blocked"
+                      : "bg-idle"
+                }`}
+              />
+            </span>
+            <span className="w-20 shrink-0 capitalize text-secondary">{event.step}</span>
             <span
-              className={`mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full ${
-                event.verdict === "pass"
-                  ? "bg-passed"
-                  : event.verdict === "fail"
-                    ? "bg-blocked"
-                    : "bg-idle"
-              }`}
-            />
-            <span
-              className={
+              className={`shrink-0 font-mono text-[11px] ${
                 event.verdict === "fail"
                   ? "text-blocked"
                   : event.verdict === "pass"
                     ? "text-passed"
                     : "text-muted"
-              }
+              }`}
             >
               {event.code ?? event.verdict}
             </span>
             {event.details !== undefined ? (
-              <span className="min-w-0 truncate text-secondary" title={JSON.stringify(event.details)}>
+              <span className="min-w-0 truncate text-muted" title={JSON.stringify(event.details)}>
                 {JSON.stringify(event.details)}
               </span>
             ) : null}
@@ -97,69 +95,59 @@ function TracePanel({ result }: { result: UniswapVerifyResult }) {
   );
 }
 
-function CallCard({
-  payload,
-  title,
-}: {
-  payload: Payload;
-  title: string;
-}) {
+function CallCard({ payload, title }: { payload: Payload; title: string }) {
   const blocked = !payload.verdict.ok;
   return (
-    <div className="overflow-hidden rounded-panel border border-line bg-panel">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div>
-          <p className="text-[12px] font-medium text-primary">{title}</p>
-          <p className="font-mono text-[10px] text-muted">{payload.label}</p>
+    <article className="overflow-hidden rounded-panel border border-line bg-surface">
+      <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-medium text-primary">{title}</h2>
+          <p className="mt-0.5 text-[12px] text-secondary">
+            {payload.label === "Raw API payload" ? "straight from /v1/swap" : "one field rebuilt"}
+          </p>
         </div>
         <Prov kind="RECORDED" meta={payload.provenance} />
       </div>
+
       <div className="grid grid-cols-2 divide-x divide-line border-b border-line">
-        <div className="px-4 py-3">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-            Chain call
-          </p>
-          <p className="mt-1 inline-flex items-center gap-1.5 font-mono text-[12px] text-primary">
-            <Check size={12} strokeWidth={2} className="text-secondary" />
+        <div className="min-w-0 px-4 py-3.5">
+          <p className="text-[12px] text-secondary">Chain call</p>
+          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] text-primary">
+            <Check size={13} strokeWidth={2} className="text-active" />
             {payload.chainCall}
           </p>
-          <p className="mt-0.5 font-mono text-[9px] text-muted">
-            eth_call simulation
-          </p>
+          <p className="mt-0.5 text-[12px] text-muted">eth_call simulation</p>
         </div>
-        <div className="px-4 py-3">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-            MandateFleet
-          </p>
+        <div className="min-w-0 px-4 py-3.5">
+          <p className="text-[12px] text-secondary">MandateFleet</p>
           <p
-            className={`mt-1 inline-flex items-center gap-1.5 font-mono text-[12px] ${
+            className={`mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-medium ${
               blocked ? "text-blocked" : "text-passed"
             }`}
           >
             {blocked ? (
-              <Ban size={12} strokeWidth={2} />
+              <Ban size={13} strokeWidth={2} />
             ) : (
-              <ShieldCheck size={12} strokeWidth={2} />
+              <ShieldCheck size={13} strokeWidth={2} />
             )}
             {blocked ? "BLOCKS" : "ALLOWS"}
           </p>
-          <p className="mt-0.5 font-mono text-[9px] text-muted">
+          <p className={`mt-0.5 truncate text-[12px] ${blocked ? "text-blocked/80" : "text-muted"}`}>
             {blocked ? payload.verdict.code : "all 8 checks pass"}
           </p>
         </div>
       </div>
-      <div className="px-4 py-3">
-        <div className="flex items-center justify-between">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-            minHopPriceX36
-          </p>
-          <span className="font-mono text-[9px] text-muted">
+
+      <div className="px-4 py-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[12px] text-secondary">minHopPriceX36</p>
+          <span className="text-[12px] text-muted">
             {payload.broadcast ? "broadcast" : "never broadcast"}
           </span>
         </div>
         <p
-          className={`mt-1 break-all font-mono text-[11px] leading-relaxed ${
-            blocked ? "text-danger" : "text-primary"
+          className={`mt-2 break-all font-mono text-[11.5px] leading-relaxed ${
+            blocked ? "text-blocked" : "text-primary"
           }`}
         >
           {payload.decoded.minHopPriceX36.length === 0
@@ -167,27 +155,24 @@ function CallCard({
             : `[${payload.decoded.minHopPriceX36[0]}]`}
         </p>
         {payload.txHash && payload.explorer ? (
-          <span className="mt-2 inline-flex items-center gap-1.5 font-mono text-[10px]">
+          <span className="mt-2.5 inline-flex items-center gap-1.5 font-mono text-[11px]">
             <a
               href={payload.explorer}
               target="_blank"
               rel="noreferrer"
               title={payload.txHash}
-              className="inline-flex items-center gap-1 text-secondary hover:text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-secondary transition-colors hover:text-primary"
             >
               {shortHash(payload.txHash)}
-              <ExternalLink size={9} strokeWidth={1.5} />
+              <ExternalLink size={10} strokeWidth={1.5} />
             </a>
             <CopyButton value={payload.txHash} />
           </span>
         ) : (
-          <p className="mt-2 font-mono text-[10px] text-muted">
-            raw payload never signed or sent
-          </p>
+          <p className="mt-2.5 text-[12px] text-muted">Raw payload never signed or sent</p>
         )}
-        <SourceLine meta={payload.provenance} />
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -210,108 +195,125 @@ function VerdictPanel({
   const attack = run?.selection.kind === "attack" ? attackById.get(run.selection.id) : undefined;
   const result = run?.result;
   const selection = run?.selection ?? { kind: "hardened" as const };
+  const passed = result?.trace.filter((event) => event.verdict === "pass").length ?? 0;
+  const total = PIPELINE_STEPS.length;
+  const failed = result?.trace.filter((event) => event.verdict === "fail").length ?? 0;
+  const sourceLabel = attack
+    ? `Attack · ${attack.label}`
+    : selection.kind === "raw"
+      ? "Raw API payload"
+      : "Hardened payload";
 
   return (
-    <div className="rounded-panel border border-line bg-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Terminal size={14} strokeWidth={1.5} className="text-secondary" />
-          <p className="text-[12px] font-medium">Verifier run</p>
+    <div className="min-w-0 rounded-panel border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-[14px] font-medium text-primary">Verifier run</h2>
           <Prov kind="SIMULATED" meta="identical backend module" />
         </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onSelect({ kind: "raw" })}
-            className={`rounded border px-2 py-1 font-mono text-[10px] transition-colors ${
-              selection.kind === "raw"
-                ? "border-danger/50 bg-danger/10 text-danger"
-                : "border-line text-muted hover:text-primary"
-            }`}
-          >
-            raw
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelect({ kind: "hardened" })}
-            className={`rounded border px-2 py-1 font-mono text-[10px] transition-colors ${
-              selection.kind === "hardened"
-                ? "border-accent/50 bg-accent/10 text-accent"
-                : "border-line text-muted hover:text-primary"
-            }`}
-          >
-            hardened
-          </button>
+        <div className="flex items-center gap-1 rounded-control border border-line bg-bg p-0.5">
+          {(["raw", "hardened"] as const).map((kind) => {
+            const active = selection.kind === kind;
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => onSelect({ kind })}
+                className={`rounded-field px-2.5 py-1 text-[12px] transition-colors ${
+                  active
+                    ? kind === "raw"
+                      ? "bg-blocked/10 text-blocked"
+                      : "bg-accent/10 text-accent"
+                    : "text-secondary hover:text-primary"
+                }`}
+              >
+                {kind === "raw" ? "Raw" : "Hardened"}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="space-y-3 p-4">
-        <Pipeline running={running} activeIndex={activeStep} trace={result?.trace} />
-
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+      <div className="space-y-5 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="min-w-0">
-            <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-              {attack ? `attack · ${attack.label}` : selection.kind === "raw" ? "raw API payload" : "hardened payload"}
-            </p>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-[12px] text-secondary">{sourceLabel}</p>
+            <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               {result === undefined ? (
-                <span className="font-mono text-[18px] text-muted">—</span>
+                <span className="text-[24px] text-muted">—</span>
               ) : (
                 <span
                   key={`${verdictLabel(result)}-${run?.calldata.slice(0, 10)}`}
-                  className={`animate-verdict inline-flex items-center gap-2 font-mono text-[18px] font-semibold ${
+                  className={`animate-verdict inline-flex items-center gap-2 text-[24px] font-semibold leading-none ${
                     result.ok ? "text-passed" : "text-blocked"
                   }`}
                 >
                   {result.ok ? (
-                    <ShieldCheck size={18} strokeWidth={1.5} />
+                    <ShieldCheck size={20} strokeWidth={1.75} />
                   ) : (
-                    <ShieldAlert size={18} strokeWidth={1.5} />
+                    <ShieldAlert size={20} strokeWidth={1.75} />
                   )}
                   {verdictLabel(result)}
                 </span>
               )}
               {attack ? (
-                <span className="font-mono text-[10px] text-muted">
-                  expected <span className="text-warn">{attack.expected}</span>
+                <span className="text-[12px] text-secondary">
+                  expected <span className="font-mono text-warn">{attack.expected}</span>
                 </span>
               ) : null}
             </div>
             {result !== undefined && !result.ok ? (
-              <p className="reason-fade mt-1 break-words font-mono text-[10.5px] leading-relaxed text-secondary">
+              <p className="reason-fade mt-2 max-w-2xl break-words text-[12.5px] leading-relaxed text-secondary">
                 {result.details}
               </p>
-            ) : null}
+            ) : (
+              <p className="mt-2 text-[12.5px] text-secondary">
+                Every guardrail check ran against this exact calldata.
+              </p>
+            )}
           </div>
           <button
             type="button"
             onClick={onRunValid}
             disabled={running}
-            className="inline-flex items-center justify-center gap-2 rounded border border-accent/40 bg-accent/10 px-3 py-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/15 disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-control border border-accent/40 bg-accent/10 px-3.5 py-2 text-[13px] font-medium text-accent transition-colors hover:bg-accent/15 disabled:opacity-50"
           >
-            <Play size={13} strokeWidth={1.5} />
+            <Play size={13} strokeWidth={1.75} />
             Run valid
           </button>
         </div>
 
-        <div>
-          <p className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-            Trace · {PIPELINE_STEPS.length} checks
-          </p>
+        <div className="border-t border-line pt-5">
+          <Pipeline running={running} activeIndex={activeStep} trace={result?.trace} />
+        </div>
+
+        <details className="group border-t border-line pt-4">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-[12.5px] text-secondary transition-colors hover:text-primary">
+            <ChevronDown
+              size={14}
+              strokeWidth={1.75}
+              className="transition-transform group-open:rotate-180"
+            />
+            Verification trace
+            <span className="text-muted">
+              {passed}/{total} passed{failed > 0 ? ` · ${failed} blocked` : ""}
+            </span>
+          </summary>
           {result === undefined ? (
-            <div className="rounded-field border border-line bg-bg p-1">
-              <p className="p-2 font-mono text-[10px] text-muted">no run yet</p>
-            </div>
+            <p className="mt-3 rounded-field border border-line bg-bg px-3 py-2 text-[12px] text-muted">
+              No run yet
+            </p>
           ) : (
             <TracePanel result={result} />
           )}
-        </div>
+        </details>
 
-        <div>
-          <p className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-            Attack payloads · run each against the same verifier
-          </p>
-          <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="border-t border-line pt-5">
+          <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-[12.5px] text-primary">Attack console</p>
+            <p className="text-[12px] text-muted">One click, one violation</p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
             {captured.attacks.map((item) => {
               const active = selection.kind === "attack" && selection.id === item.id;
               return (
@@ -320,17 +322,14 @@ function VerdictPanel({
                   type="button"
                   onClick={() => onRunAttack(item)}
                   disabled={running}
-                  className={`flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-left transition-colors disabled:opacity-50 ${
+                  className={`flex flex-col items-start gap-1 rounded-control border px-3 py-2 text-left transition-colors disabled:opacity-50 ${
                     active
-                      ? "border-danger/50 bg-danger/10"
-                      : "border-line bg-raised hover:border-danger/30 hover:bg-raised"
+                      ? "border-blocked/50 bg-blocked/10"
+                      : "border-line bg-surface-2 hover:border-blocked/35 hover:bg-blocked/[0.06]"
                   }`}
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate text-[11px] text-primary">{item.label}</span>
-                    <span className="block font-mono text-[9px] text-muted">{item.expected}</span>
-                  </span>
-                  <Zap size={11} strokeWidth={1.5} className={active ? "text-danger" : "text-muted"} />
+                  <span className="text-[12.5px] text-primary">{item.label}</span>
+                  <span className="font-mono text-[10px] text-muted">{item.expected}</span>
                 </button>
               );
             })}
@@ -447,41 +446,36 @@ export function Guardrail() {
   const floorAfter = captured.hardened.decoded.minHopPriceX36;
 
   return (
-    <div className="space-y-6">
-      <section className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-end">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-secondary">
-            Pre-sign verification · TASK #3
-          </p>
-          <h1 className="mt-2 max-w-xl text-[26px] font-semibold leading-[1.15] tracking-tight sm:text-[32px]">
-            The payload the chain accepts
-            <br />
-            is not the payload you signed.
+    <div className="space-y-8">
+      <section className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end">
+        <div className="min-w-0">
+          <p className="text-[13px] text-secondary">Pre-sign verification on Sepolia</p>
+          <h1 className="mt-3 max-w-[19ch] text-[31px] font-semibold leading-[1.12] tracking-[-0.02em] text-primary sm:text-[40px]">
+            The payload the chain accepts is not the one you signed.
           </h1>
-          <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-secondary">
-            Universal Router 2.1.2 has an <span className="text-primary">amountOutMin</span> safety net,
-            but no per-hop price floor. MandateFleet adds the missing field, then verifies
-            the exact calldata the agent will send — with the same TypeScript module that runs
-            in CI.
+          <p className="mt-4 max-w-xl text-[14px] leading-relaxed text-secondary">
+            Universal Router 2.1.2 has an <span className="text-primary">amountOutMin</span> safety
+            net, but no per-hop price floor. MandateFleet adds the missing field, then verifies the
+            exact calldata the agent will send — with the same TypeScript module that runs in CI.
           </p>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-panel border border-line bg-line">
           {[
             { label: "checks", value: "8" },
             { label: "attacks blocked", value: "9/9" },
             { label: "signing calls", value: "0" },
           ].map((stat) => (
-            <div key={stat.label} className="rounded-lg border border-line bg-panel px-3 py-3">
-              <p className="font-mono text-[18px] font-semibold text-primary">{stat.value}</p>
-              <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
-                {stat.label}
+            <div key={stat.label} className="min-w-0 bg-surface px-3 py-4">
+              <p className="text-[26px] font-semibold leading-none tracking-tight text-primary">
+                {stat.value}
               </p>
+              <p className="mt-1.5 text-[12px] leading-snug text-secondary">{stat.label}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="grid gap-3 md:grid-cols-2">
+      <section className="grid gap-4 md:grid-cols-2">
         <CallCard
           payload={{
             ...captured.raw,
@@ -498,31 +492,32 @@ export function Guardrail() {
         />
       </section>
 
-      <section className="rounded-panel border border-line bg-panel px-4 py-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-            one-field diff
-          </p>
+      <section className="rounded-panel border border-line bg-surface px-5 py-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <p className="text-[13px] font-medium text-primary">One-field diff</p>
+          <span className="font-mono text-[11px] text-secondary">
+            {captured.hardened.diff?.command ?? "V3_SWAP_EXACT_IN"}.
+            {captured.hardened.diff?.field ?? "minHopPriceX36"}
+          </span>
           <Prov kind="RECORDED" meta={captured.hardened.provenance} />
-          <span className="font-mono text-[10px] text-muted">
-            {captured.hardened.diff?.command ?? "V3_SWAP_EXACT_IN"}.{captured.hardened.diff?.field ?? "minHopPriceX36"}
-          </span>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[11px]">
-          <code className="rounded-field border border-blocked/30 bg-blocked/10 px-2 py-1 text-blocked">
-            [{floorBefore.join(", ")}]
-          </code>
-          <ArrowRight size={13} strokeWidth={1.5} className="text-muted" />
-          <code className="max-w-full overflow-x-auto rounded-field border border-passed/30 bg-passed/10 px-2 py-1 text-passed">
-            [{floorAfter.join(", ")}]
-          </code>
-          <span className="font-mono text-[9px] text-muted">
-            nothing else changes
-          </span>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="min-w-0">
+            <p className="mb-1.5 text-[12px] text-secondary">Recorded payload</p>
+            <code className="block max-w-full break-all rounded-field border border-blocked/30 bg-blocked/10 px-2.5 py-1.5 font-mono text-[11px] text-blocked">
+              [{floorBefore.join(", ")}]
+            </code>
+          </div>
+          <div className="min-w-0">
+            <p className="mb-1.5 text-[12px] text-secondary">Hardened payload</p>
+            <code className="block max-w-full break-all rounded-field border border-passed/30 bg-passed/10 px-2.5 py-1.5 font-mono text-[11px] text-passed">
+              [{floorAfter.join(", ")}]
+            </code>
+          </div>
         </div>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[1fr_340px]">
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_344px]">
         <VerdictPanel
           run={run}
           running={running}
@@ -532,25 +527,23 @@ export function Guardrail() {
           onSelect={(selection) => void execute(selection, fields)}
         />
 
-        <div className="space-y-3">
-          <div className="rounded-panel border border-line bg-panel">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <div className="flex items-center gap-2">
-                <RotateCcw size={13} strokeWidth={1.5} className="text-secondary" />
-                <p className="text-[12px] font-medium">Editable mandate</p>
-              </div>
+        <div className="space-y-4">
+          <div className="rounded-panel border border-line bg-surface">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5">
+              <h2 className="text-[14px] font-medium text-primary">Editable mandate</h2>
               <button
                 type="button"
                 onClick={() => {
                   setFields(DEFAULT_FIELDS);
                   void execute({ kind: "hardened" }, DEFAULT_FIELDS);
                 }}
-                className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted hover:text-primary"
+                className="inline-flex items-center gap-1.5 text-[12px] text-secondary transition-colors hover:text-primary"
               >
-                reset
+                <RotateCcw size={11} strokeWidth={1.75} />
+                Reset
               </button>
             </div>
-            <div className="grid gap-2 p-3">
+            <div className="grid gap-2.5 p-4">
               <Field label="maxAmountIn (USDC base)" value={fields.maxAmountIn} onChange={changed("maxAmountIn")} />
               <Field label="minAmountOut (WETH wei)" value={fields.minAmountOut} onChange={changed("minAmountOut")} />
               <Field label="recipient" value={fields.recipient} onChange={changed("recipient")} mono />
@@ -558,55 +551,48 @@ export function Guardrail() {
               <Field label="tokenOut" value={fields.tokenOut} onChange={changed("tokenOut")} mono />
               <Field label="fee tiers" value={fields.feeTiers} onChange={changed("feeTiers")} />
               <Field label="deadline (unix)" value={fields.deadline} onChange={changed("deadline")} />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <Field label="daily cap" value={fields.dailyCap} onChange={changed("dailyCap")} />
                 <Field label="spent today" value={fields.spentToday} onChange={changed("spentToday")} />
               </div>
             </div>
           </div>
 
-          <div className="rounded-panel border border-line bg-panel p-3">
-            <div className="flex items-center gap-2">
-              <CircleSlash size={13} strokeWidth={1.5} className="text-secondary" />
-              <p className="text-[11px] font-medium">No keys in the browser</p>
-            </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-secondary">
-              This console imports the verifier only. It never asks for a private key,
-              never signs, and never broadcasts.
+          <div className="rounded-panel border border-line bg-surface p-4">
+            <h2 className="text-[13px] font-medium text-primary">No keys in the browser</h2>
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-secondary">
+              This console imports the verifier only. It never asks for a private key, never signs,
+              and never broadcasts.
             </p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <div className="rounded border border-line bg-bg px-2 py-1.5 font-mono text-[10px]">
-                <span className="text-muted">signing calls: </span>
-                <span className="text-secondary">0</span>
+            <div className="mt-3 grid grid-cols-2 divide-x divide-line border-t border-line pt-3">
+              <div className="pr-3">
+                <p className="text-[12px] text-secondary">Signing calls</p>
+                <p className="mt-0.5 text-[16px] font-medium text-primary">0</p>
               </div>
-              <div className="rounded border border-line bg-bg px-2 py-1.5 font-mono text-[10px]">
-                <span className="text-muted">broadcast calls: </span>
-                <span className="text-secondary">0</span>
+              <div className="pl-3">
+                <p className="text-[12px] text-secondary">Broadcast calls</p>
+                <p className="mt-0.5 text-[16px] font-medium text-primary">0</p>
               </div>
             </div>
-            <p className="mt-2 font-mono text-[9px] text-muted">
-              build scan also fails on any private key or API key in dist
+            <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
+              The build scan also fails on any private key or API key in dist.
             </p>
           </div>
         </div>
       </section>
 
       {run !== null && run.selection.kind === "attack" ? (
-        <section className="grid gap-3 lg:grid-cols-2">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <Timer size={13} strokeWidth={1.5} className="text-muted" />
-              <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-                hardened → tampered
-              </p>
+        <section className="grid gap-4 lg:grid-cols-2">
+          <div className="min-w-0">
+            <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-[13px] font-medium text-primary">Payload diff</h2>
+              <p className="text-[12px] text-muted">Hardened vs tampered</p>
             </div>
             <DiffTable before={captured.hardened.decoded} after={run.decoded} />
           </div>
-          <div className="rounded-panel border border-line bg-panel p-3">
-            <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-              tampered calldata
-            </p>
-            <pre className="scroll-thin mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-all rounded border border-line bg-bg p-2 font-mono text-[9.5px] leading-relaxed text-secondary">
+          <div className="min-w-0 rounded-panel border border-line bg-surface p-4">
+            <h2 className="text-[13px] font-medium text-primary">Tampered calldata</h2>
+            <pre className="scroll-thin mt-2.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-field border border-line bg-bg p-3 font-mono text-[10px] leading-relaxed text-secondary">
               {run.calldata}
             </pre>
           </div>
@@ -628,16 +614,14 @@ function Field({
   mono?: boolean;
 }) {
   return (
-    <label className="block">
-      <span className="mb-1 block font-mono text-[9px] uppercase tracking-[0.1em] text-secondary">
-        {label}
-      </span>
+    <label className="block min-w-0">
+      <span className="mb-1 block text-[12px] text-secondary">{label}</span>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
         spellCheck={false}
-        className={`w-full rounded-field border border-line bg-surface-2 px-2 py-1.5 text-[11px] text-primary outline-none transition-colors focus:border-accent/50 ${
-          mono ? "font-mono" : "font-mono"
+        className={`w-full min-w-0 rounded-field border border-line bg-surface-2 px-2.5 py-1.5 text-[12px] text-primary outline-none transition-colors focus:border-accent/50 ${
+          mono ? "font-mono" : ""
         }`}
       />
     </label>

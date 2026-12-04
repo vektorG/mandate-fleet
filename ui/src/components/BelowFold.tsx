@@ -1,57 +1,37 @@
-import {
-  ArrowUpRight,
-  Boxes,
-  Braces,
-  ClipboardCheck,
-  Code2,
-  ExternalLink,
-  Github,
-  GitPullRequestArrow,
-  Landmark,
-  PenLine,
-  Send,
-  ShieldCheck,
-  Workflow,
-} from "lucide-react";
 import { captured } from "../lib/captured";
 
 const ARCHITECTURE = [
   {
-    icon: PenLine,
+    tag: "01",
     title: "Intent",
-    body: "Agent proposes token, amount, recipient, deadline.",
-    tag: "input",
+    body: "The agent proposes token, amount, recipient, and deadline.",
   },
   {
-    icon: ShieldCheck,
+    tag: "02",
     title: "Mandate",
-    body: "Owner-signed policy bounds the intent; EIP-712 signature is checked.",
-    tag: "policy",
+    body: "An owner-signed policy bounds the intent; the EIP-712 signature is checked.",
   },
   {
-    icon: Braces,
+    tag: "03",
     title: "Hardening",
     body: "Missing minHopPriceX36 floors are derived and injected — one field, nothing else.",
-    tag: "calldata",
   },
   {
-    icon: Workflow,
+    tag: "04",
     title: "Verify ×8",
-    body: "Same verifier module in the browser, CI, and the backend: fail-closed trace.",
-    tag: "gate",
+    body: "The same verifier module runs in the browser, CI, and the backend with a fail-closed trace.",
   },
   {
-    icon: Send,
+    tag: "05",
     title: "Broadcast",
     body: "Only an allowed verdict can leave the system; the console itself never sends.",
-    tag: "chain",
   },
 ];
 
 const ROADMAP = [
   {
     state: "shipped",
-    title: "PATCH #2b",
+    title: "Calldata hardening",
     body: "Raw payload blocked, hardened payload executed, nine attacks recorded with expected codes.",
   },
   {
@@ -67,7 +47,7 @@ const ROADMAP = [
   {
     state: "next",
     title: "More venues",
-    body: "SwapRouter02 fallback is verified; next is a second router family and permit2 batch flows.",
+    body: "SwapRouter02 fallback is verified; next is a second router family and Permit2 batch flows.",
   },
   {
     state: "next",
@@ -78,83 +58,100 @@ const ROADMAP = [
 
 const TEAM = [
   {
-    initials: "AE",
     role: "Agentic execution",
     body: "Universal Router calldata, Permit2 approvals, Sepolia evidence.",
   },
   {
-    initials: "VP",
-    role: "Verification & policy",
+    role: "Verification and policy",
     body: "Eight-step trace, fail-closed reason codes, parity and provenance tests.",
   },
   {
-    initials: "UI",
-    role: "Interface & evidence",
+    role: "Interface and evidence",
     body: "Read-only console, live ENS reads, public deployment and build scan.",
   },
 ];
 
+const LINKS = [
+  {
+    label: "Source",
+    value: "github.com/vektorG/mandate-fleet",
+    href: captured.links.github,
+  },
+  {
+    label: "ENS app",
+    value: captured.ens.names[0]?.name ?? "mfleet-alpha.eth",
+    href: `https://sepolia.app.ens.domains/${captured.ens.names[0]?.name ?? ""}`,
+  },
+  {
+    label: "AgentRegistry",
+    value: captured.ens.agentRegistry.address,
+    href: `https://sepolia.etherscan.io/address/${captured.ens.agentRegistry.address}`,
+  },
+  {
+    label: "Hardened swap",
+    value: captured.hardened.txHash ?? "",
+    href: captured.hardened.explorer ?? "#",
+  },
+];
+
+function SectionHead({ title, aside }: { title: string; aside: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
+      <h2 className="text-[14px] font-medium text-primary">{title}</h2>
+      <p className="text-[12px] text-secondary">{aside}</p>
+    </div>
+  );
+}
+
 export function BelowFold() {
   return (
-    <div className="mt-10 space-y-8 border-t border-line pt-8">
+    <div className="mt-12 space-y-12 border-t border-line pt-10">
       <section>
-        <div className="flex items-center gap-2">
-          <Boxes size={14} strokeWidth={1.5} className="text-secondary" />
-          <h2 className="text-[13px] font-semibold">Architecture</h2>
-          <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
-            one verifier, two runtimes
-          </span>
-        </div>
-        <div className="mt-3 grid gap-2 md:grid-cols-5">
+        <SectionHead title="Architecture" aside="One verifier, two runtimes" />
+        <div className="grid md:grid-cols-5 md:divide-x md:divide-line">
           {ARCHITECTURE.map((item, index) => (
-            <div key={item.title} className="relative rounded-lg border border-line bg-panel p-3">
-              <div className="flex items-center justify-between">
-                <span className="flex h-6 w-6 items-center justify-center rounded border border-line bg-raised text-secondary">
-                  <item.icon size={12} strokeWidth={1.5} />
-                </span>
-                <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted">
-                  {item.tag}
-                </span>
-              </div>
-              <p className="mt-2 text-[11.5px] font-medium text-primary">{item.title}</p>
-              <p className="mt-1 text-[10.5px] leading-relaxed text-secondary">{item.body}</p>
-              {index < ARCHITECTURE.length - 1 ? (
-                <GitPullRequestArrow
-                  size={12}
-                  strokeWidth={1.5}
-                  className="absolute -right-[9px] top-5 z-10 hidden text-muted md:block"
-                />
-              ) : null}
+            <div
+              key={item.title}
+              className={`min-w-0 py-4 md:px-4 ${
+                index === 0 ? "md:pl-0" : ""
+              } border-b border-line last:border-b-0 md:border-b-0 ${
+                index === ARCHITECTURE.length - 1 ? "md:pr-0" : ""
+              }`}
+            >
+              <p className="text-[11px] text-muted">{item.tag}</p>
+              <h3 className="mt-1.5 text-[13px] font-medium text-primary">{item.title}</h3>
+              <p className="mt-1 text-[12px] leading-relaxed text-secondary">{item.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-12">
         <div>
-          <div className="flex items-center gap-2">
-            <ClipboardCheck size={14} strokeWidth={1.5} className="text-secondary" />
-            <h2 className="text-[13px] font-semibold">Roadmap</h2>
-          </div>
-          <div className="mt-3 space-y-1.5">
+          <SectionHead title="Roadmap" aside="Shipped and next" />
+          <div>
             {ROADMAP.map((item) => (
               <div
                 key={item.title}
-                className="flex items-start gap-3 rounded-lg border border-line bg-panel px-3 py-2"
+                className="flex items-start gap-4 border-b border-line py-3 last:border-b-0"
               >
                 <span
-                  className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${
+                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
                     item.state === "shipped" ? "bg-accent" : "bg-warn"
                   }`}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <p className="text-[11.5px] font-medium text-primary">{item.title}</p>
-                    <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted">
-                      {item.state}
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <h3 className="text-[13px] font-medium text-primary">{item.title}</h3>
+                    <span
+                      className={`text-[12px] ${
+                        item.state === "shipped" ? "text-accent" : "text-warn"
+                      }`}
+                    >
+                      {item.state === "shipped" ? "Shipped" : "Next"}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-secondary">{item.body}</p>
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-secondary">{item.body}</p>
                 </div>
               </div>
             ))}
@@ -162,21 +159,12 @@ export function BelowFold() {
         </div>
 
         <div>
-          <div className="flex items-center gap-2">
-            <Code2 size={14} strokeWidth={1.5} className="text-secondary" />
-            <h2 className="text-[13px] font-semibold">Team</h2>
-            <span className="font-mono text-[9px] text-muted">roles, not avatars</span>
-          </div>
-          <div className="mt-3 space-y-1.5">
+          <SectionHead title="Team" aside="Roles, not avatars" />
+          <div>
             {TEAM.map((member) => (
-              <div key={member.role} className="flex items-start gap-2.5 rounded-lg border border-line bg-panel px-3 py-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-raised font-mono text-[9px] text-secondary">
-                  {member.initials}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-primary">{member.role}</p>
-                  <p className="mt-0.5 text-[10px] leading-relaxed text-secondary">{member.body}</p>
-                </div>
+              <div key={member.role} className="border-b border-line py-3 last:border-b-0">
+                <h3 className="text-[13px] font-medium text-primary">{member.role}</h3>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-secondary">{member.body}</p>
               </div>
             ))}
           </div>
@@ -184,64 +172,30 @@ export function BelowFold() {
       </section>
 
       <section>
-        <div className="flex items-center gap-2">
-          <Landmark size={14} strokeWidth={1.5} className="text-secondary" />
-          <h2 className="text-[13px] font-semibold">Links</h2>
-        </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              icon: Github,
-              label: "Source",
-              value: "github.com/vektorG/mandate-fleet",
-              href: captured.links.github,
-            },
-            {
-              icon: ExternalLink,
-              label: "ENS app",
-              value: captured.ens.names[0]?.name ?? "mfleet-alpha.eth",
-              href: `https://sepolia.app.ens.domains/${captured.ens.names[0]?.name ?? ""}`,
-            },
-            {
-              icon: Landmark,
-              label: "AgentRegistry",
-              value: captured.ens.agentRegistry.address,
-              href: `https://sepolia.etherscan.io/address/${captured.ens.agentRegistry.address}`,
-            },
-            {
-              icon: ShieldCheck,
-              label: "Hardened swap",
-              value: captured.hardened.txHash ?? "",
-              href: captured.hardened.explorer ?? "#",
-            },
-          ].map((link) => (
+        <SectionHead title="Links" aside="Public records" />
+        <div className="grid gap-x-6 gap-y-0 sm:grid-cols-2 lg:grid-cols-4">
+          {LINKS.map((link) => (
             <a
               key={link.label}
               href={link.href}
               target="_blank"
               rel="noreferrer"
-              className="group rounded-lg border border-line bg-panel p-3 transition-colors hover:border-accent/40"
+              className="group min-w-0 border-b border-line py-3 transition-colors hover:border-accent/40"
             >
-              <div className="flex items-center justify-between">
-                <link.icon size={13} strokeWidth={1.5} className="text-muted group-hover:text-secondary" />
-                <ArrowUpRight size={11} strokeWidth={1.5} className="text-muted" />
-              </div>
-              <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
+              <p className="text-[12px] text-secondary transition-colors group-hover:text-primary">
                 {link.label}
               </p>
-              <p className="mt-0.5 truncate font-mono text-[10px] text-primary">{link.value}</p>
+              <p className="mt-0.5 truncate font-mono text-[11px] text-primary group-hover:text-accent">
+                {link.value}
+              </p>
             </a>
           ))}
         </div>
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-          MandateFleet · pre-sign guardrails · Sepolia 11155111
-        </p>
-        <p className="font-mono text-[9px] text-muted">
-          read-only console · no keys · no signing · no broadcast
-        </p>
+        <p className="text-[12px] text-muted">MandateFleet · pre-sign guardrails · Sepolia 11155111</p>
+        <p className="text-[12px] text-muted">Read-only console · no keys · no signing · no broadcast</p>
       </footer>
     </div>
   );

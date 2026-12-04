@@ -1,16 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
-  BadgeCheck,
   BookOpen,
-  Check,
   ChevronDown,
   ExternalLink,
-  Fingerprint,
-  Globe2,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Users,
 } from "lucide-react";
 import { decodeAbiParameters, type Hex } from "viem";
 import { captured, type EnsName } from "../lib/captured";
@@ -28,7 +21,7 @@ function RecordRow({
   label,
   value,
   href,
-  mono = true,
+  mono = false,
   children,
 }: {
   label: string;
@@ -38,22 +31,18 @@ function RecordRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[128px_1fr] gap-2 border-b border-line py-2 last:border-0">
-      <div className="flex items-start gap-1.5">
-        <span className="mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-muted">
-          {label}
-        </span>
-      </div>
-      <div className={`min-w-0 text-[11px] ${mono ? "font-mono" : ""}`}>
+    <div className="grid grid-cols-[142px_minmax(0,1fr)] gap-3 border-b border-line py-2.5 last:border-0">
+      <span className="text-[12px] leading-5 text-secondary">{label}</span>
+      <div className={`min-w-0 text-[12px] leading-5 ${mono ? "font-mono" : ""}`}>
         {href !== undefined ? (
           <a
             href={href}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex max-w-full items-center gap-1 break-all text-secondary hover:underline"
+            className="inline-flex max-w-full items-start gap-1 text-primary hover:text-accent"
           >
             <span className="break-all">{value ?? href}</span>
-            <ExternalLink size={9} strokeWidth={1.5} className="shrink-0" />
+            <ExternalLink size={10} strokeWidth={1.5} className="mt-1 shrink-0" />
           </a>
         ) : (
           <span className="break-all text-primary">{valueOrDash(value)}</span>
@@ -76,13 +65,13 @@ function ConsentProof({ proof }: { proof?: Hex }) {
         <span className="block text-primary">
           expires {new Date(Number(expiresAt) * 1000).toISOString().replace(".000Z", "Z")}
         </span>
-        <span className="block break-all text-muted">
-          signature {shortHash(signature as string)} · {((signature as string).length - 2) / 2} bytes
+        <span className="block break-all font-mono text-[11px] text-muted">
+          {shortHash(signature as string)} · {((signature as string).length - 2) / 2} bytes
         </span>
       </span>
     );
   } catch {
-    return <span className="break-all text-muted">{proof}</span>;
+    return <span className="break-all font-mono text-[11px] text-muted">{proof}</span>;
   }
 }
 
@@ -115,29 +104,26 @@ function NameCard({
   );
 
   return (
-    <article className="overflow-hidden rounded-panel border border-line bg-panel">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded border border-line bg-raised text-muted">
-            <Globe2 size={14} strokeWidth={1.5} />
-          </span>
-          <div>
-            <p className="font-mono text-[13px] font-medium text-primary">{recorded.name}</p>
-            <p className="font-mono text-[9px] text-muted">
-              {recorded.label} · token {recorded.labelhash.slice(0, 10)}…
-            </p>
-          </div>
+    <article className="overflow-hidden rounded-panel border border-line bg-surface">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5">
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-semibold tracking-tight text-primary">{recorded.name}</h2>
+          <p className="mt-0.5 truncate font-mono text-[11px] text-secondary">
+            {recorded.label} · token {recorded.labelhash.slice(0, 10)}…
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           {status === "live" ? (
             <Prov kind="LIVE" meta="ethereum-sepolia-rpc.publicnode.com" />
           ) : status === "error" ? (
-            <span className="rounded border border-danger/40 bg-danger/5 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-danger">
-              rpc error
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-blocked">
+              <span className="h-1.5 w-1.5 rounded-full bg-blocked" />
+              RPC error
             </span>
           ) : (
-            <span className="rounded border border-line bg-raised px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
-              reading
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-muted" />
+              Reading
             </span>
           )}
           <button
@@ -145,21 +131,23 @@ function NameCard({
             onClick={onRefresh}
             disabled={refreshing}
             title="Re-read every record from Sepolia"
-            className="rounded border border-line p-1 text-muted transition-colors hover:border-accent/40 hover:text-primary disabled:opacity-40"
+            className="rounded-field p-1 text-muted transition-colors hover:text-primary disabled:opacity-40"
           >
-            <RefreshCw size={11} strokeWidth={1.5} className={refreshing ? "animate-spin" : ""} />
+            <RefreshCw size={12} strokeWidth={1.5} className={refreshing ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
 
-      <div className="px-4 py-2">
+      <div className="px-4 py-1.5">
         <RecordRow
-          label="address"
+          label="Address"
+          mono
           value={live?.resolvedAddress ?? "reading…"}
           href={live?.resolvedAddress ? `https://sepolia.etherscan.io/address/${live.resolvedAddress}` : undefined}
         />
         <RecordRow
-          label="resolver"
+          label="Resolver"
+          mono
           value={live?.resolver ?? "reading…"}
           href={live?.resolver ? `https://sepolia.etherscan.io/address/${live.resolver}` : undefined}
         />
@@ -169,17 +157,18 @@ function NameCard({
         >
           {text["agent-context"] !== undefined ? (
             <details className="group mt-1">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-mono text-[9px] uppercase tracking-[0.1em] text-secondary">
-                json <ChevronDown size={9} strokeWidth={1.5} className="transition-transform group-open:rotate-180" />
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[12px] text-secondary transition-colors hover:text-primary">
+                Show JSON
+                <ChevronDown size={11} strokeWidth={1.75} className="transition-transform group-open:rotate-180" />
               </summary>
-              <pre className="mt-1 whitespace-pre-wrap break-all rounded border border-line bg-bg p-2 font-mono text-[9.5px] leading-relaxed text-secondary">
+              <pre className="mt-1.5 whitespace-pre-wrap break-all rounded-field border border-line bg-bg p-2.5 font-mono text-[10px] leading-relaxed text-secondary">
                 {text["agent-context"]}
               </pre>
             </details>
           ) : null}
         </RecordRow>
         <RecordRow
-          label="endpoint[web]"
+          label="Endpoint (web)"
           value={text["agent-endpoint[web]"] ?? "reading…"}
           href={text["agent-endpoint[web]"]}
         />
@@ -193,6 +182,7 @@ function NameCard({
         />
         <RecordRow
           label="ENSIP-28"
+          mono
           value={
             accountsKey !== undefined
               ? live?.decoded.agentAddress ?? (data[accountsKey] ?? "reading…")
@@ -200,10 +190,8 @@ function NameCard({
           }
         >
           {proofKey !== undefined ? (
-            <span className="mt-1 block">
-              <span className="mb-0.5 block font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
-                consent proof
-              </span>
+            <span className="mt-1.5 block border-t border-line pt-1.5">
+              <span className="mb-1 block text-[12px] text-secondary">Consent proof</span>
               <ConsentProof proof={data[proofKey]} />
             </span>
           ) : null}
@@ -221,7 +209,8 @@ function NameCard({
           }
         />
         <RecordRow
-          label="registry.ownerOf"
+          label="Registry owner"
+          mono
           value={
             live?.agentRegistryOwner !== undefined
               ? `${live.agentRegistryOwner} · agentId ${recorded.name.includes("alpha") ? "1" : "2"}`
@@ -238,12 +227,10 @@ function NameCard({
       </div>
 
       {status === "error" ? (
-        <div className="border-t border-line bg-danger/5 px-4 py-2">
-          <p className="font-mono text-[9.5px] leading-relaxed text-danger">
-            {live?.error}
-          </p>
-          <p className="mt-0.5 font-mono text-[9px] text-muted">
-            recorded values remain visible in Evidence; nothing is relabelled as live.
+        <div className="border-t border-line bg-blocked/[0.06] px-4 py-3">
+          <p className="break-words font-mono text-[11px] leading-relaxed text-blocked">{live?.error}</p>
+          <p className="mt-1 text-[11px] text-muted">
+            Recorded values remain visible in Evidence; nothing is relabelled as live.
           </p>
         </div>
       ) : null}
@@ -255,39 +242,32 @@ function PhasePanel() {
   const a = captured.ens.phaseA;
   const b = captured.ens.phaseB;
   return (
-    <section className="rounded-panel border border-line bg-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Fingerprint size={14} strokeWidth={1.5} className="text-secondary" />
-          <div>
-            <p className="text-[12px] font-medium">Role isolation · two live receipts</p>
-            <p className="font-mono text-[9.5px] text-muted">
-              same agent key, two resolver topologies
-            </p>
-          </div>
+    <section className="overflow-hidden rounded-panel border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
+        <div>
+          <h2 className="text-[14px] font-medium text-primary">Role isolation · two live receipts</h2>
+          <p className="mt-0.5 text-[12px] text-secondary">Same agent key, two resolver topologies</p>
         </div>
         <Prov kind="RECORDED" meta={a.provenance} />
       </div>
-      <div className="grid gap-0 md:grid-cols-2 md:divide-x md:divide-line">
+      <div className="grid md:grid-cols-2 md:divide-x md:divide-line">
         <div className="p-4">
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded border border-accent/40 bg-accent/10 text-secondary">
-              <Check size={13} strokeWidth={2} />
-            </span>
-            <p className="text-[12px] font-medium text-passed">Phase A · write succeeds</p>
-          </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-secondary">{a.description}</p>
-          <div className="mt-2 space-y-1 font-mono text-[10px]">
+          <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-passed">
+            <span className="h-1.5 w-1.5 rounded-full bg-passed" />
+            Phase A · write succeeds
+          </p>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-secondary">{a.description}</p>
+          <div className="mt-3 space-y-1 text-[12px]">
             <span className="flex items-center gap-1.5">
               <a
                 href={a.succeedTx.explorer}
                 target="_blank"
                 rel="noreferrer"
                 title={a.succeedTx.hash}
-                className="flex items-center gap-1 text-passed hover:underline"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-passed hover:underline"
               >
                 {shortHash(a.succeedTx.hash)}
-                <ExternalLink size={9} strokeWidth={1.5} />
+                <ExternalLink size={10} strokeWidth={1.5} />
               </a>
               <CopyButton value={a.succeedTx.hash} />
             </span>
@@ -295,29 +275,27 @@ function PhasePanel() {
               block {a.succeedTx.block} · {a.succeedTx.status}
             </p>
           </div>
-          <p className="mt-2 rounded border border-line bg-bg px-2 py-1 font-mono text-[9.5px] text-muted">
-            shared resolver grant → setter role scoped to BETA
+          <p className="mt-3 rounded-field border border-line bg-bg px-2.5 py-1.5 text-[11.5px] leading-relaxed text-secondary">
+            Shared resolver grant → setter role scoped to BETA
           </p>
         </div>
         <div className="border-t border-line p-4 md:border-t-0">
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded border border-danger/40 bg-danger/10 text-danger">
-              <ShieldAlert size={13} strokeWidth={2} />
-            </span>
-            <p className="text-[12px] font-medium text-blocked">Phase B · write reverts</p>
-          </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-secondary">{b.description}</p>
-          <div className="mt-2 space-y-1 font-mono text-[10px]">
+          <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-blocked">
+            <span className="h-1.5 w-1.5 rounded-full bg-blocked" />
+            Phase B · write reverts
+          </p>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-secondary">{b.description}</p>
+          <div className="mt-3 space-y-1 text-[12px]">
             <span className="flex items-center gap-1.5">
               <a
                 href={b.revertTx.explorer}
                 target="_blank"
                 rel="noreferrer"
                 title={b.revertTx.hash}
-                className="flex items-center gap-1 text-blocked hover:underline"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-blocked hover:underline"
               >
                 {shortHash(b.revertTx.hash)}
-                <ExternalLink size={9} strokeWidth={1.5} />
+                <ExternalLink size={10} strokeWidth={1.5} />
               </a>
               <CopyButton value={b.revertTx.hash} />
             </span>
@@ -325,24 +303,36 @@ function PhasePanel() {
               block {b.revertTx.block} · {b.revertTx.status}
             </p>
           </div>
-          <p className="mt-2 break-all rounded border border-danger/30 bg-danger/5 px-2 py-1 font-mono text-[9px] leading-relaxed text-danger">
+          <p className="mt-3 break-all rounded-field border border-blocked/30 bg-blocked/[0.06] px-2.5 py-1.5 font-mono text-[10px] leading-relaxed text-blocked">
             {b.revertError}
           </p>
-          <p className="mt-2 font-mono text-[9.5px] text-muted">
-            beta endpoint after revert:{" "}
-            <span className="text-primary">{b.betaValueAfter}</span>
+          <p className="mt-2 text-[12px] text-secondary">
+            Beta endpoint after revert: <span className="text-primary">{b.betaValueAfter}</span>
           </p>
         </div>
       </div>
-      <div className="border-t border-line px-4 py-2.5">
-        <p className="font-mono text-[9.5px] leading-relaxed text-secondary">
-          Failure is isolated: Phase B reverts before touching BETA, so the recorded
-          endpoint is byte-identical before and after the failed transaction.
-        </p>
-      </div>
+      <p className="border-t border-line px-4 py-2.5 text-[12px] leading-relaxed text-secondary">
+        Failure is isolated: Phase B reverts before touching BETA, so the recorded endpoint is
+        byte-identical before and after the failed transaction.
+      </p>
     </section>
   );
 }
+
+const ENSIPS = [
+  {
+    title: "ENSIP-25",
+    body: "agent-registration[<erc7930 registry>][<agentId>] binds a name to a registry token, not just an address.",
+  },
+  {
+    title: "ENSIP-28",
+    body: "accounts[11155111] publishes a chain-scoped address plus a signed consent proof with an expiry.",
+  },
+  {
+    title: "ENSIP-31",
+    body: "payment-preference concatenates ERC-7930 entries, decoded into chain id and token address in the browser.",
+  },
+];
 
 export function Fleet() {
   const [reads, setReads] = useState<Record<string, LiveNameRead>>({});
@@ -375,19 +365,17 @@ export function Fleet() {
   }, [loadAll]);
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-secondary">
-            Fleet · ENS identity
-          </p>
-          <h1 className="mt-2 text-[26px] font-semibold leading-tight tracking-tight sm:text-[30px]">
+    <div className="space-y-8">
+      <section className="flex flex-wrap items-end justify-between gap-5">
+        <div className="min-w-0">
+          <p className="text-[13px] text-secondary">ENS identity on Sepolia</p>
+          <h1 className="mt-3 max-w-[24ch] text-[28px] font-semibold leading-tight tracking-[-0.02em] text-primary sm:text-[34px]">
             Two agents, one registry, live records.
           </h1>
-          <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-secondary">
-            Each name resolves through its own resolver. Every value on this tab is read
-            from Sepolia each time you load or refresh — the recorded snapshot is only a
-            fallback for offline inspection.
+          <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-secondary">
+            Each name resolves through its own resolver. Every value on this tab is read from
+            Sepolia each time you load or refresh — the recorded snapshot is only a fallback for
+            offline inspection.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -395,25 +383,25 @@ export function Fleet() {
             type="button"
             onClick={() => void loadAll()}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded border border-line bg-panel px-3 py-2 text-[11px] text-muted transition-colors hover:border-accent/40 hover:text-primary disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-3 py-2 text-[12.5px] text-secondary transition-colors hover:border-accent/40 hover:text-primary disabled:opacity-50"
           >
-            <RefreshCw size={12} strokeWidth={1.5} className={refreshing ? "animate-spin" : ""} />
-            re-read {refreshing ? "…" : "all records"}
+            <RefreshCw size={12} strokeWidth={1.75} className={refreshing ? "animate-spin" : ""} />
+            {refreshing ? "Re-reading…" : "Re-read all records"}
           </button>
           <a
             href={`https://sepolia.app.ens.domains/${captured.ens.names[0]?.name ?? ""}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded border border-line bg-panel px-3 py-2 text-[11px] text-muted transition-colors hover:border-accent/40 hover:text-primary"
+            className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-3 py-2 text-[12.5px] text-secondary transition-colors hover:border-accent/40 hover:text-primary"
           >
-            <BookOpen size={12} strokeWidth={1.5} />
+            <BookOpen size={12} strokeWidth={1.75} />
             ENS app
             <ExternalLink size={10} strokeWidth={1.5} />
           </a>
         </div>
       </section>
 
-      <section className="grid gap-3 lg:grid-cols-2">
+      <section className="grid gap-4 lg:grid-cols-2">
         {captured.ens.names.map((name, index) => (
           <NameCard
             key={name.name}
@@ -425,34 +413,31 @@ export function Fleet() {
         ))}
       </section>
 
-      <section className="rounded-panel border border-line bg-panel px-4 py-3">
+      <section className="rounded-panel border border-line bg-surface px-4 py-3.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-2">
-            <Users size={14} strokeWidth={1.5} className="text-secondary" />
-            <p className="text-[12px] font-medium">AgentRegistry</p>
-          </div>
+          <h2 className="text-[14px] font-medium text-primary">AgentRegistry</h2>
           <a
             href={`https://sepolia.etherscan.io/address/${captured.ens.agentRegistry.address}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-[10.5px] text-secondary hover:underline"
+            className="inline-flex items-center gap-1 break-all font-mono text-[11px] text-secondary hover:text-primary hover:underline"
           >
             {captured.ens.agentRegistry.address}
-            <ExternalLink size={9} strokeWidth={1.5} />
+            <ExternalLink size={10} strokeWidth={1.5} />
           </a>
           <Prov kind="RECORDED" meta={captured.ens.agentRegistry.provenance} />
         </div>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <div className="mt-3 grid gap-x-6 sm:grid-cols-2">
           {captured.ens.names.map((name) => {
             const key = name.name.includes("alpha") ? "alpha" : "beta";
             const agent = captured.ens.agentRegistry.agents[key];
             return (
               <div
                 key={name.name}
-                className="flex items-center justify-between gap-2 rounded border border-line bg-bg px-2 py-1.5 font-mono text-[10px]"
+                className="flex items-center justify-between gap-3 border-t border-line py-2 text-[12px]"
               >
-                <span className="text-muted">ownerOf({agent?.agentId ?? "?"})</span>
-                <span className="truncate text-primary">
+                <span className="text-secondary">ownerOf({agent?.agentId ?? "?"})</span>
+                <span className="min-w-0 truncate font-mono text-[11px] text-primary">
                   {reads[key]?.agentRegistryOwner ?? agent?.address ?? "—"}
                 </span>
               </div>
@@ -463,32 +448,11 @@ export function Fleet() {
 
       <PhasePanel />
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        {[
-          {
-            icon: BadgeCheck,
-            title: "ENSIP-25",
-            body: "agent-registration[<erc7930 registry>][<agentId>] binds a name to a registry token, not just an address.",
-          },
-          {
-            icon: ShieldCheck,
-            title: "ENSIP-28",
-            body: "accounts[11155111] publishes a chain-scoped address plus a signed consent proof with an expiry.",
-          },
-          {
-            icon: Fingerprint,
-            title: "ENSIP-31",
-            body: "payment-preference concatenates ERC-7930 entries, decoded into chain id and token address in the browser.",
-          },
-        ].map((item) => (
-          <div key={item.title} className="rounded-panel border border-line bg-panel p-3">
-            <div className="flex items-center gap-2">
-              <item.icon size={13} strokeWidth={1.5} className="text-secondary" />
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-primary">
-                {item.title}
-              </p>
-            </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-secondary">{item.body}</p>
+      <section className="grid overflow-hidden rounded-panel border border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-line">
+        {ENSIPS.map((item) => (
+          <div key={item.title} className="border-b border-line p-4 last:border-b-0 sm:border-b-0">
+            <h2 className="text-[13px] font-medium text-primary">{item.title}</h2>
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-secondary">{item.body}</p>
           </div>
         ))}
       </section>

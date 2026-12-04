@@ -41,7 +41,7 @@ export function App() {
   return (
     <div className="min-h-screen">
       <Header tab={tab} onTab={changeTab} rpc={rpc} />
-      <main className="mx-auto max-w-6xl px-4 pb-12 pt-6 sm:px-6">
+      <main className="mx-auto w-full max-w-[1240px] px-5 pb-16 pt-8 sm:px-8">
         <div key={tab} className="animate-fade-up">
           {tab === "guardrail" ? <Guardrail /> : null}
           {tab === "fleet" ? <Fleet /> : null}
