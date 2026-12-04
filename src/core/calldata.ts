@@ -13,7 +13,7 @@ import type {
 // Side-effect import: loads the R1 version guard before any SDK decode.
 import {
   UNIVERSAL_ROUTER_2_1_2,
-  V3_FEE_WETH_USDC,
+  V3_FEE_TIERS,
 } from "../config.js";
 import type {
   Mandate,
@@ -413,7 +413,7 @@ export function checkCalldataAgainstMandate(
   intent: SwapIntent,
   now: bigint,
   msgSender: Address = mandate.agent,
-  allowedFeeTiers: readonly number[] = [V3_FEE_WETH_USDC],
+  allowedFeeTiers: readonly number[] = V3_FEE_TIERS,
 ): CalldataCheckResult {
   const router = intent.router;
   const resolvedRecipient = (raw: Address): Address =>
@@ -558,8 +558,11 @@ export function checkSlippageFloors(
   }
 
   const ONE_X36 = 10n ** 36n;
-  let product = 1n;
-  let denominator = 1n;
+  // The router checks `out * 1e36 / in >= floor` with integer division, which
+  // is equivalent to `out >= ceil(floor * in / 1e36)`. Iterating the ceil is
+  // the exact per-hop lower bound and avoids a 1-wei false positive when the
+  // floor is the spec's exact BigInt floor (minOut * 1e36 / amountIn).
+  let impliedMinOut = swap.amountIn;
   for (const floor of floors) {
     if (floor <= 0n) {
       return {
@@ -568,11 +571,10 @@ export function checkSlippageFloors(
         details: "minHopPriceX36 contains a zero floor",
       };
     }
-    product *= floor;
-    denominator *= ONE_X36;
+    impliedMinOut =
+      (impliedMinOut * floor + ONE_X36 - 1n) / ONE_X36;
   }
 
-  const impliedMinOut = (swap.amountIn * product) / denominator;
   if (impliedMinOut < mandateMinAmountOut) {
     return {
       ok: false,

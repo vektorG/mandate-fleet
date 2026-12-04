@@ -163,8 +163,34 @@ describe("UR commands", () => {
     if (!verdict.ok) expect(verdict.code).toBe("UNALLOWED_COMMAND");
   });
 
-  it("rejects a non-allowlisted V3 fee tier via the mandate check", () => {
+  it("accepts the fee-100 route allowed by PATCH #2b", () => {
     const decoded = decodeCalldata(buildCalldata([v3(RECIPIENT, { fee: 100 })]));
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+    const result = checkCalldataAgainstMandate(
+      decoded.data,
+      buildTestMandate({
+        tokenIn: USDC as Address,
+        tokenOut: WETH as Address,
+        maxAmountIn: 5_000_000n,
+        minAmountOut: amountOutMin,
+        recipient: RECIPIENT,
+      }),
+      buildTestIntent({
+        tokenIn: USDC as Address,
+        tokenOut: WETH as Address,
+        amountIn,
+        minAmountOut: amountOutMin,
+        recipient: RECIPIENT,
+        router: UNIVERSAL_ROUTER_2_1_2 as Address,
+      }),
+      NOW,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects a non-allowlisted V3 fee tier via the mandate check", () => {
+    const decoded = decodeCalldata(buildCalldata([v3(RECIPIENT, { fee: 500 })]));
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
     const result = checkCalldataAgainstMandate(

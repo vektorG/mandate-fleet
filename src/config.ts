@@ -111,9 +111,24 @@ export const SWAP_ROUTER02 =
 export const QUOTER_V2 =
   "0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3" as const;
 
-/** Uniswap V3 WETH/USDC 0.30% pool on Sepolia. Source: Uniswap Sepolia pool list. */
+/**
+ * Uniswap V3 Factory on Sepolia.
+ * Source: https://docs.uniswap.org/contracts/v3/reference/deployments/ethereum-deployments
+ * (retrieved 2026-12-04; table row "UniswapV3Factory", Sepolia column).
+ */
+export const V3_FACTORY =
+  "0x0227628f3F023bb0B980b67D528571c95c6DaC1c" as const;
+
+/** Uniswap V3 WETH/USDC 0.30% pool on Sepolia. Source: Factory.getPool verified on-chain. */
 export const V3_POOL_WETH_USDC_3000 =
   "0x6Ce0896eAE6D4BD668fDe41BB784548fb8F59b50" as const;
+
+/** Uniswap V3 WETH/USDC 0.01% pool on Sepolia. Source: Factory.getPool verified on-chain. */
+export const V3_POOL_WETH_USDC_100 =
+  "0xFeEd501c2B21D315F04946F85fC6416B640240b5" as const;
+
+/** Fee tiers allowed by PATCH #2b R6. */
+export const V3_FEE_TIERS = [100, 3000] as const;
 
 /** USDC on Sepolia (6 decimals). Source: Circle Sepolia USDC address. */
 export const USDC = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238" as const;

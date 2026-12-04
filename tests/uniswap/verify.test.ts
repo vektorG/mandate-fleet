@@ -173,7 +173,7 @@ describe("uniswap verifier", () => {
     }
   });
 
-  it("rejects a non-allowlisted fee tier", async () => {
+  it("accepts the fee-100 route allowed by PATCH #2b", async () => {
     const result = await verifyUniswapSwap(
       await request({
         calldata: buildV3SwapCalldata({
@@ -181,6 +181,24 @@ describe("uniswap verifier", () => {
           tokenIn: USDC as Address,
           tokenOut: WETH as Address,
           fee: 100,
+          amountIn: AMOUNT_IN,
+          amountOutMin: MIN_OUT,
+          deadline: DEADLINE,
+          floors: [floorFor(AMOUNT_IN, MIN_OUT)],
+        }),
+      }),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects a non-allowlisted fee tier", async () => {
+    const result = await verifyUniswapSwap(
+      await request({
+        calldata: buildV3SwapCalldata({
+          recipient: RECIPIENT,
+          tokenIn: USDC as Address,
+          tokenOut: WETH as Address,
+          fee: 500,
           amountIn: AMOUNT_IN,
           amountOutMin: MIN_OUT,
           deadline: DEADLINE,

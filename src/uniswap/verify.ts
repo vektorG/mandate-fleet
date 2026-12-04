@@ -4,7 +4,7 @@ import {
   DEFAULT_DAILY_CAP,
   DEFAULT_QUOTE_TOLERANCE_BPS,
   UNIVERSAL_ROUTER_2_1_2,
-  V3_FEE_WETH_USDC,
+  V3_FEE_TIERS,
 } from "../config.js";
 import {
   MandateSchema,
@@ -417,7 +417,7 @@ export async function verifyUniswapSwap(
   const apiQuote = QuoteSchema.parse(request.apiQuote);
   const onchainQuote = QuoteSchema.parse(request.onchainQuote);
   const trace = new TraceEmitter(options.clock);
-  const allowedFeeTiers = options.allowedFeeTiers ?? [V3_FEE_WETH_USDC];
+  const allowedFeeTiers = options.allowedFeeTiers ?? V3_FEE_TIERS;
   const tolerance = options.quoteToleranceBps ?? DEFAULT_QUOTE_TOLERANCE_BPS;
 
   let parsed: ParsedCall | undefined;

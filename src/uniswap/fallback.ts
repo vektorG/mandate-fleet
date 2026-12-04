@@ -5,7 +5,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { SWAP_ROUTER02, V3_FEE_WETH_USDC } from "../config.js";
+import { SWAP_ROUTER02, V3_FEE_TIERS } from "../config.js";
 import type { Mandate, ReasonCode } from "../types.js";
 
 /**
@@ -105,7 +105,7 @@ export function verifyExactInputSingle(
   context: FallbackCheckContext,
 ): FallbackVerdict {
   const { mandate } = context;
-  const allowedFeeTiers = context.allowedFeeTiers ?? [V3_FEE_WETH_USDC];
+  const allowedFeeTiers = context.allowedFeeTiers ?? V3_FEE_TIERS;
 
   if (!sameAddress(params.tokenIn, mandate.tokenIn)) {
     return {

@@ -78,8 +78,12 @@ describe("SwapRouter02 fallback", () => {
     if (!result.ok) expect(result.code).toBe("UNALLOWED_TOKEN");
   });
 
+  it("accepts the fee-100 tier allowed by PATCH #2b", () => {
+    expect(verdict({ fee: 100 })).toEqual({ ok: true });
+  });
+
   it("rejects a non-allowlisted fee tier", () => {
-    const result = verdict({ fee: 100 });
+    const result = verdict({ fee: 500 });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe("UNALLOWED_FEE_TIER");
   });
