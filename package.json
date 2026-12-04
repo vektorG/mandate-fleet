@@ -3,13 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": ["ui"],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
-    "readiness": "tsx scripts/readiness.ts"
+    "readiness": "tsx scripts/readiness.ts",
+    "export:ui": "tsx scripts/export-ui-data.ts",
+    "build:ui": "npm run build -w ui && node scripts/scan-ui-build.mjs",
+    "typecheck:ui": "npm run typecheck -w ui && tsc --noEmit"
   },
   "dependencies": {
     "@ensdomains/ensjs": "^5.2.5",
