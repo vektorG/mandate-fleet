@@ -28,7 +28,7 @@ export const DEFAULT_FIELDS: EditableFields = {
   tokenOut: m.tokenOut,
   feeTiers: "100, 3000",
   deadline: m.deadline,
-  dailyCap: "10000000000000000000",
+  dailyCap: "10000000",
   spentToday: "0",
 };
 
